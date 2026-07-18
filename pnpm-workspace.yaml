@@ -1,3 +1,6 @@
 onlyBuiltDependencies:
   - esbuild
   - sharp
+
+# supply chain cool-off: packages must be 7 days old before install
+minimumReleaseAge: 10080
