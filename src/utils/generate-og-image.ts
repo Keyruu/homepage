@@ -4,22 +4,26 @@ import satori from "satori";
 import fs from "fs";
 import path from "path";
 
-export async function generateOgImageBuffer(post: { title: string; description: string }) {
+interface OgPost {
+  readonly title: string;
+  readonly description: string;
+}
+
+export async function generateOgImageBuffer(post: OgPost) {
   const svg = await generateOgImage(post);
   const resvg = new Resvg(svg);
   const pngData = resvg.render();
   return pngData.asPng();
 }
 
-async function loadFont(name: string) {
-  const extensions = [".ttf", ".woff", ".woff2"];
-  for (const ext of extensions) {
-    const fontPath = path.resolve(`./public/fonts/${name}${ext}`);
-    if (fs.existsSync(fontPath)) {
-      return fs.readFileSync(fontPath);
-    }
-  }
-  throw new Error(`Font not found: ${name}`);
+function loadFont(name: string) {
+  const fontPath = [".ttf", ".woff", ".woff2"]
+    .map((ext) => path.resolve(`./public/fonts/${name}${ext}`))
+    .find((p) => fs.existsSync(p));
+  // Missing font is an unrecoverable build-time error; throw to fail the build fast.
+  // eslint-disable-next-line functional/no-throw-statements
+  if (fontPath === undefined) throw new Error(`Font not found: ${name}`);
+  return fs.readFileSync(fontPath);
 }
 
 function truncateText(text: string, maxLength: number) {
@@ -27,12 +31,10 @@ function truncateText(text: string, maxLength: number) {
   return text.slice(0, maxLength - 3) + "...";
 }
 
-async function generateOgImage(post: { title: string; description: string }) {
-  const [zodiakFont, satoshiRegular, logo] = await Promise.all([
-    loadFont("Zodiak-Extrabold"),
-    loadFont("Satoshi-Regular"),
-    fs.readFileSync("./public/keyruu_logo.png"),
-  ]);
+async function generateOgImage(post: OgPost) {
+  const zodiakFont = loadFont("Zodiak-Extrabold");
+  const satoshiRegular = loadFont("Satoshi-Regular");
+  const logo = fs.readFileSync("./public/keyruu_logo.png");
 
   const svg = await satori(
     {

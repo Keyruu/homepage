@@ -4,16 +4,23 @@ pkgs.stdenvNoCC.mkDerivation rec {
   src = ../.;
   nativeBuildInputs = with pkgs; [
     nodejs_24
-    pnpm
+    pnpm_11
     pnpmConfigHook
   ];
   pnpmDeps = pkgs.fetchPnpmDeps {
     inherit src;
     pname = name;
-    pnpm = pkgs.pnpm;
+    pnpm = pkgs.pnpm_11;
     fetcherVersion = 3;
-    hash = "sha256-0IyeczssZF4b3CflwWHhrzVHSTHVD1+DwcVi9UD078E=";
+    hash = "sha256-d3jjhRWVDc9QKA5WnxXd2A7lKNtOTyLv2WZ9cT1xXmw=";
   };
+  doCheck = true;
+  checkPhase = ''
+    runHook preCheck
+    node_modules/.bin/prettier --check "src/**/*.{ts,js,astro,css,json,md}"
+    node_modules/.bin/eslint "src/**/*.{ts,js,astro}"
+    runHook postCheck
+  '';
   buildPhase = ''
     pnpm build
   '';

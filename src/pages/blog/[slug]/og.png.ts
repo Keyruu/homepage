@@ -1,4 +1,5 @@
 import type { APIRoute, GetStaticPaths } from "astro";
+import type { CollectionEntry } from "astro:content";
 import { getCollection } from "astro:content";
 import { generateOgImageBuffer } from "../../../utils/generate-og-image";
 
@@ -11,7 +12,7 @@ export const getStaticPaths: GetStaticPaths = async () => {
 };
 
 export const GET: APIRoute = async ({ props }) => {
-  const { post } = props;
+  const post = props.post as CollectionEntry<"blog">;
   const image = await generateOgImageBuffer({
     title: post.data.title,
     description: post.data.description,

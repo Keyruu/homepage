@@ -1,5 +1,6 @@
 import { glob } from "astro/loaders";
-import { defineCollection, z } from "astro:content";
+import { defineCollection } from "astro:content";
+import { z } from "astro/zod";
 
 const blog = defineCollection({
   loader: glob({ base: "./src/content/blog", pattern: "**/*.{md,mdx}" }),
@@ -28,7 +29,7 @@ const tech = defineCollection({
       "tool",
       "gear",
     ]),
-    url: z.string().url().optional(),
+    url: z.url().optional(),
     icon: z.string().optional(),
   }),
 });
@@ -43,9 +44,9 @@ const music = defineCollection({
     cover: z.string(),
     accentColor: z.string(),
     tracks: z.array(z.string()).optional(),
-    spotify: z.string().url().optional(),
-    appleMusic: z.string().url().optional(),
-    youtube: z.string().url().optional(),
+    spotify: z.url().optional(),
+    appleMusic: z.url().optional(),
+    youtube: z.url().optional(),
   }),
 });
 
@@ -54,7 +55,7 @@ const projects = defineCollection({
   schema: z.object({
     name: z.string(),
     description: z.string(),
-    url: z.string().url(),
+    url: z.url(),
     stars: z.number().optional(),
     language: z.string().optional(),
     topics: z.array(z.string()).optional(),

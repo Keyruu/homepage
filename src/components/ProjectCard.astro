@@ -10,7 +10,7 @@ interface Props {
 const { project } = Astro.props;
 
 const tech = await getCollection("tech");
-const projectTech = (project.data.topics || [])
+const projectTech = (project.data.topics ?? [])
   .map((t) => tech.find((te) => te.data.name.toLowerCase() === t.toLowerCase()))
   .filter(Boolean);
 ---

@@ -57,7 +57,6 @@ pkgs.writeShellApplication {
     language: "$language"
     topics: $topics
     archived: $archived
-    forked: $forked
     order: $order
     ---
     EOF
