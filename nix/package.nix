@@ -1,6 +1,7 @@
 { pkgs, ... }:
 pkgs.stdenvNoCC.mkDerivation rec {
-  name = "homepage";
+  pname = "homepage";
+  version = (builtins.fromJSON (builtins.readFile ../package.json)).version;
   src = ../.;
   nativeBuildInputs = with pkgs; [
     nodejs_24
@@ -9,7 +10,7 @@ pkgs.stdenvNoCC.mkDerivation rec {
   ];
   pnpmDeps = pkgs.fetchPnpmDeps {
     inherit src;
-    pname = name;
+    inherit pname version;
     pnpm = pkgs.pnpm_11;
     fetcherVersion = 3;
     hash = "sha256-d3jjhRWVDc9QKA5WnxXd2A7lKNtOTyLv2WZ9cT1xXmw=";
