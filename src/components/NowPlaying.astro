@@ -286,10 +286,6 @@ const { scrobblerUrl, apiUrl } = Astro.props;
 
   const container = document.querySelector(".now-playing");
   if (container instanceof HTMLDivElement) {
-    initNowPlaying(
-      container,
-      container.dataset.apiUrl ?? "",
-      container.dataset.scrobblerUrl ?? "",
-    );
+    initNowPlaying(container, container.dataset.apiUrl ?? "", container.dataset.scrobblerUrl ?? "");
   }
 </script>
