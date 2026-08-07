@@ -78,10 +78,10 @@ export function initNowPlaying(
     artistEl!.textContent = artistNames;
     statusEl!.textContent = statusText[status];
 
-    if (status === "recent") {
-      coverPaused!.style.display = "flex";
-    } else {
+    if (status === "playing") {
       coverPaused!.style.display = "none";
+    } else {
+      coverPaused!.style.display = "flex";
     }
 
     if (track.image) {

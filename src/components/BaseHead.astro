@@ -23,7 +23,12 @@ const { title, description, image = "/og/default.png" } = Astro.props;
   title={SITE_TITLE}
   href={new URL("rss.xml", Astro.site)}
 />
-<script src="https://a.keyruu.de/script.js" data-entity="keyruu-de" defer></script>
+<script
+  is:inline
+  type="module"
+  data-cfasync="false"
+  data-entity="keyruu-de"
+  src="https://a.keyruu.de/script.js"></script>
 <meta name="generator" content={Astro.generator} />
 
 <link rel="canonical" href={canonicalURL} />
