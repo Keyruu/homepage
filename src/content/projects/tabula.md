@@ -4,13 +4,7 @@ description: "🖱️ Scroll with one finger while holding a modifier"
 url: https://github.com/Keyruu/tabula
 stars: 36
 language: "Swift"
-topics: [
-  "macapp",
-  "macos",
-  "open-source",
-  "scroll",
-  "scrolling"
-]
+topics: ["macapp", "macos", "open-source", "scroll", "scrolling"]
 archived: true
 order: 3
 ---
