@@ -6,7 +6,7 @@ import keyruuLogo from "../images/keyruu_logo.png";
 
 <header>
   <nav>
-    <a class="" href="/"><Image src={keyruuLogo} alt="Keyruu" height="100" width="100" /></a>
+    <a class="" href="/"><Image src={keyruuLogo} alt="Keyruu" /></a>
     <!-- <h2><a href="/">{SITE_TITLE}</a></h2> -->
     <button class="burger" id="burger-toggle" aria-label="Toggle navigation" aria-expanded="false">
       <span class="burger-line"></span>
@@ -63,11 +63,16 @@ import keyruuLogo from "../images/keyruu_logo.png";
     justify-content: space-between;
     max-width: 1200px;
     margin: 0 auto;
-    height: 64px;
+    height: 80px;
+  }
+
+  nav > a {
+    display: flex;
+    align-items: center;
   }
 
   nav > a img {
-    height: 48px;
+    height: 64px;
     width: auto;
   }
 
