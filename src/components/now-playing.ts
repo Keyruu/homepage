@@ -6,11 +6,19 @@
 
 const POLL_INTERVAL = 10_000;
 
+interface TrackImage {
+  xs: string;
+  small: string;
+  medium: string;
+  large: string;
+  xl: string;
+}
+
 interface Track {
   id: number;
   title: string;
   artists: { name: string }[] | null;
-  image: string | null;
+  image: TrackImage | null;
 }
 
 interface NowPlayingResponse {
@@ -41,7 +49,11 @@ interface UpdateParams {
   status: PlayingStatus;
 }
 
-export function initNowPlaying(container: HTMLDivElement, apiUrl: string): void {
+export function initNowPlaying(
+  container: HTMLDivElement,
+  apiUrl: string,
+  scrobblerUrl: string,
+): void {
   const nowPlayingUrl = `${apiUrl}/now-playing`;
   const listensUrl = `${apiUrl}/listens?limit=1&period=all_time`;
 
@@ -61,7 +73,6 @@ export function initNowPlaying(container: HTMLDivElement, apiUrl: string): void 
     }
 
     const artistNames = track.artists?.map((a) => a.name).join(", ") ?? "Unknown Artist";
-    const imageSrc = track.image;
 
     trackEl!.textContent = track.title;
     artistEl!.textContent = artistNames;
@@ -73,8 +84,8 @@ export function initNowPlaying(container: HTMLDivElement, apiUrl: string): void 
       coverPaused!.style.display = "none";
     }
 
-    if (imageSrc) {
-      coverImg!.src = `https://fm.keyruu.de/images/full/${imageSrc}`;
+    if (track.image) {
+      coverImg!.src = `${scrobblerUrl}${track.image.xl}`;
       coverImg!.alt = `${track.title} cover`;
       coverImg!.style.display = "";
       skeletonCover!.style.display = "none";

@@ -10,7 +10,7 @@ interface Props {
 const { scrobblerUrl, apiUrl } = Astro.props;
 ---
 
-<div class="now-playing paused" data-api-url={apiUrl}>
+<div class="now-playing paused" data-api-url={apiUrl} data-scrobbler-url={scrobblerUrl}>
   <div class="now-playing-inner">
     <div class="now-playing-cover-wrapper">
       <div class="skeleton skeleton-cover cover-margin"></div>
@@ -286,6 +286,10 @@ const { scrobblerUrl, apiUrl } = Astro.props;
 
   const container = document.querySelector(".now-playing");
   if (container instanceof HTMLDivElement) {
-    initNowPlaying(container, container.dataset.apiUrl ?? "");
+    initNowPlaying(
+      container,
+      container.dataset.apiUrl ?? "",
+      container.dataset.scrobblerUrl ?? "",
+    );
   }
 </script>
