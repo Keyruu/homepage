@@ -96,14 +96,14 @@ html {
   scroll-padding-top: 80px; /* height of your fixed header */
 }
 
-/* Traverse Town cursors: glove for the arrow, Kingdom Key for links. */
+/* Traverse Town cursors: pointing finger for the arrow, Kingdom Key for links. */
 html,
 button,
 [role="button"],
 summary,
 label {
   cursor:
-    url("/cursors/glove.png") 7 2,
+    url("/cursors/finger.png") 2 2,
     auto;
 }
 
