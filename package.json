@@ -14,18 +14,21 @@
     "check": "pnpm format:check && pnpm lint"
   },
   "dependencies": {
-    "@astrojs/mdx": "7.0.3",
-    "@astrojs/rss": "4.0.19",
-    "@astrojs/sitemap": "3.7.3",
+    "@astrojs/mdx": "8.1.6",
+    "@astrojs/rss": "4.0.20",
+    "@astrojs/sitemap": "3.7.7",
     "@resvg/resvg-js": "^2.6.2",
-    "astro": "^7.1.1",
+    "astro": "^7.4.14",
     "satori": "^0.29.0",
-    "sharp": "^0.35.3"
+    "sharp": "^0.35.3",
+    "three": "^0.187.0"
   },
   "devDependencies": {
+    "@astrojs/markdown-remark": "^7.3.10",
     "@eslint/js": "^10.0.1",
     "@r4ai/remark-callout": "^0.6.2",
     "@types/mdast": "^4.0.4",
+    "@types/three": "^0.187.0",
     "eslint": "^10.7.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-astro": "^3.0.0",

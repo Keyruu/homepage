@@ -90,6 +90,21 @@ export default defineConfig(
     },
   },
 
+  // three.js scene: a render loop, mutable uniforms and three's imperative API
+  {
+    files: ["src/components/town-scene.ts"],
+    rules: {
+      "functional/no-expression-statements": "off",
+      "functional/no-conditional-statements": "off",
+      "functional/no-return-void": "off",
+      "functional/immutable-data": "off",
+      "functional/no-let": "off",
+      "functional/no-loop-statements": "off",
+      "functional/functional-parameters": "off",
+      "functional/prefer-immutable-types": "off",
+    },
+  },
+
   // JS config files — disable type-checked rules
   {
     files: ["**/*.js", "**/*.mjs"],
