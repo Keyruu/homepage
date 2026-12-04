@@ -104,15 +104,15 @@ button,
 summary,
 label {
   cursor:
-    url("/cursors/glove.svg") 10 1,
-    url("/cursors/glove.png") 10 1,
+    url("/cursors/glove.svg") 2 8,
+    url("/cursors/glove.png") 2 8,
     auto;
 }
 
 a:hover {
   cursor:
-    url("/cursors/glove.svg") 10 1,
-    url("/cursors/glove.png") 10 1,
+    url("/cursors/glove.svg") 2 8,
+    url("/cursors/glove.png") 2 8,
     pointer;
 }
 
