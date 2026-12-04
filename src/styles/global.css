@@ -110,7 +110,7 @@ label {
 a,
 a:hover {
   cursor:
-    url("/cursors/keyblade.png") 2 2,
+    url("/cursors/finger.png") 2 2,
     pointer;
 }
 
@@ -271,18 +271,6 @@ html.has-site-cursor label {
   height: 32px;
   image-rendering: pixelated;
   border-radius: 0;
-}
-
-.site-cursor-key {
-  opacity: 0;
-}
-
-.site-cursor.is-link .site-cursor-finger {
-  opacity: 0;
-}
-
-.site-cursor.is-link .site-cursor-key {
-  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

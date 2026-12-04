@@ -7,18 +7,13 @@ const buildCursor = (): HTMLDivElement => {
   const root = document.createElement("div");
   root.className = "site-cursor";
   root.setAttribute("aria-hidden", "true");
-  for (const [name, src] of [
-    ["finger", "/cursors/finger.png"],
-    ["key", "/cursors/keyblade.png"],
-  ] as const) {
-    const img = document.createElement("img");
-    img.src = src;
-    img.alt = "";
-    img.width = 32;
-    img.height = 32;
-    img.className = `site-cursor-${name}`;
-    root.append(img);
-  }
+  const img = document.createElement("img");
+  img.src = "/cursors/finger.png";
+  img.alt = "";
+  img.width = 32;
+  img.height = 32;
+  img.className = "site-cursor-finger";
+  root.append(img);
   document.body.append(root);
   return root;
 };
@@ -123,13 +118,6 @@ export function mountCursor(): void {
 
   document.addEventListener("pointerleave", hide);
   window.addEventListener("blur", hide);
-
-  // Hover state: the keyblade replaces the finger over anything clickable.
-  document.addEventListener("pointerover", (event) => {
-    const target = event.target;
-    const overLink = target instanceof Element && target.closest("a, button, [role='button']");
-    root.classList.toggle("is-link", overLink !== null);
-  });
 
   void ready.then(() => {
     document.documentElement.classList.add("has-site-cursor");

@@ -11,6 +11,14 @@ const CAM_HEIGHT = CAM_POSITION.y;
 // The whole post pass renders at this width, then gets upscaled as chunky pixels.
 const LOWRES_WIDTH = 480;
 
+// The three repainted shop signs are the district links: a ray onto the
+// town finds which sign texture was hit and opens that district.
+const SIGN_ROUTES: { texture: string; href: string }[] = [
+  { texture: "im_a0000_c_2f00", href: "/tech" },
+  { texture: "im_100000_c_6000", href: "/music" },
+  { texture: "im_130000_c_9000", href: "/blog" },
+];
+
 const skyVertex = `
 varying vec3 vPos;
 void main() {
@@ -210,11 +218,14 @@ void main() {
     pointer.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
   });
 
+  const raycaster = new THREE.Raycaster();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const override = readCamOverride();
   const view = { position: new THREE.Vector3(), target: target.clone(), manual: false };
   const baseAngle = Math.atan2(CAM_POSITION.x - target.x, CAM_POSITION.z - target.z);
   let raf = 0;
+
+  let townRoot: THREE.Object3D | null = null;
 
   const place = (time: number): void => {
     if (view.manual) {
@@ -265,6 +276,27 @@ void main() {
     raf = 0;
   };
 
+  canvas.addEventListener("pointerdown", (event) => {
+    if (townRoot === null) return;
+    const rect = canvas.getBoundingClientRect();
+    const ndc = new THREE.Vector2(
+      ((event.clientX - rect.left) / rect.width) * 2 - 1,
+      -((event.clientY - rect.top) / rect.height) * 2 + 1,
+    );
+    raycaster.setFromCamera(ndc, camera);
+    const hits = raycaster.intersectObject(townRoot, true);
+    const hit: THREE.Intersection | undefined = hits.length > 0 ? hits[0] : undefined;
+    if (hit === undefined || hit.face === null) return;
+    const face = hit.face;
+    const mesh = hit.object as THREE.Mesh;
+    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    const material =
+      materials.length > face.materialIndex ? materials[face.materialIndex] : undefined;
+    if (material === undefined) return;
+    const route = SIGN_ROUTES.find((entry) => material.name.startsWith(entry.texture));
+    if (route !== undefined) window.location.href = route.href;
+  });
+
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stop();
     else start();
@@ -306,6 +338,7 @@ void main() {
           }
         }
       });
+      townRoot = gltf.scene;
       scene.add(gltf.scene);
       host.classList.add("town-ready");
       start();
