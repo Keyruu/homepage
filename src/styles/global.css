@@ -232,3 +232,83 @@ hr {
   /* added line to stop words getting smushed together (as they go onto separate lines and some screen readers do not understand line feeds as a space */
   white-space: nowrap;
 }
+
+/* Followed cursor: shown only once cursor.ts has the images decoded. */
+html.has-site-cursor,
+html.has-site-cursor a,
+html.has-site-cursor button,
+html.has-site-cursor [role="button"],
+html.has-site-cursor summary,
+html.has-site-cursor label {
+  cursor: none;
+}
+
+.site-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 32px;
+  height: 32px;
+  z-index: 9999;
+  pointer-events: none;
+  opacity: 0;
+  transform-origin: 2px 2px;
+  transition: opacity 0.12s ease;
+  will-change: transform;
+}
+
+.site-cursor.is-ready.is-visible {
+  opacity: 1;
+}
+
+.site-cursor img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  /* the global img rule caps width at 100% of a zero-size box */
+  width: 32px;
+  max-width: none;
+  height: 32px;
+  image-rendering: pixelated;
+  border-radius: 0;
+}
+
+.site-cursor-key {
+  opacity: 0;
+}
+
+.site-cursor.is-link .site-cursor-finger {
+  opacity: 0;
+}
+
+.site-cursor.is-link .site-cursor-key {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-cursor {
+    transition: none;
+  }
+}
+
+.cursor-burst {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9998;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.cursor-burst span {
+  position: absolute;
+  top: -2px;
+  left: -1px;
+  width: 2px;
+  height: 12px;
+  border-radius: 1px;
+  background: #fff;
+  box-shadow: 0 0 5px rgba(255, 255, 255, 0.85);
+  transform-origin: 1px 2px;
+}

@@ -92,7 +92,7 @@ export default defineConfig(
 
   // three.js scene: a render loop, mutable uniforms and three's imperative API
   {
-    files: ["src/components/town-scene.ts"],
+    files: ["src/components/town-scene.ts", "src/components/cursor.ts"],
     rules: {
       "functional/no-expression-statements": "off",
       "functional/no-conditional-statements": "off",
