@@ -96,23 +96,21 @@ html {
   scroll-padding-top: 80px; /* height of your fixed header */
 }
 
-/* Traverse Town glove cursor; PNG is the fallback for browsers without SVG cursors. */
+/* Traverse Town cursors: glove for the arrow, Kingdom Key for links. */
 html,
-a,
 button,
 [role="button"],
 summary,
 label {
   cursor:
-    url("/cursors/glove.svg") 2 8,
-    url("/cursors/glove.png") 2 8,
+    url("/cursors/glove.png") 7 2,
     auto;
 }
 
+a,
 a:hover {
   cursor:
-    url("/cursors/glove.svg") 2 8,
-    url("/cursors/glove.png") 2 8,
+    url("/cursors/keyblade.png") 2 2,
     pointer;
 }
 
