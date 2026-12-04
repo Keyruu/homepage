@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <g transform="translate(0.6 -1.2) scale(0.9)">
+    <g id="glove">
+      <rect x="7.6" y="1.6" width="5.8" height="16" rx="2.9" />
+      <ellipse cx="14.6" cy="19.4" rx="8" ry="7.2" />
+      <rect x="2.4" y="12.4" width="6.4" height="9.4" rx="3.2" transform="rotate(-32 5.6 17.1)" />
+      <rect x="16.8" y="11.8" width="5.6" height="7.2" rx="2.8" transform="rotate(10 19.6 15.4)" />
+      <rect x="18" y="16.6" width="5.4" height="6.8" rx="2.7" transform="rotate(14 20.7 20)" />
+      <rect x="17.8" y="21" width="5" height="6.2" rx="2.5" transform="rotate(18 20.3 24.1)" />
+    </g>
+    <use href="#glove" fill="none" stroke="#171122" stroke-width="4.2" stroke-linejoin="round" />
+    <use href="#glove" fill="#fcfbf4" />
+    <path d="M5 25.6 L15.8 25.6 L17.2 30.6 L6.6 30.6 Z" fill="#fcfbf4" stroke="#171122" stroke-width="1.5" stroke-linejoin="round" />
+    <path d="M18.2 15.9 q2.7 1.1 5.2 0 M18.6 20.5 q2.5 1 4.8 0" stroke="#171122" stroke-width="1.1" fill="none" stroke-linecap="round" />
+  </g>
+</svg>
