@@ -13,13 +13,14 @@ pkgs.stdenvNoCC.mkDerivation rec {
     inherit pname version;
     pnpm = pkgs.pnpm_11;
     fetcherVersion = 4;
-    hash = "sha256-klR9mWbzItZfaG9nPEoSPH5e3+piuisd8yhpibAoCwI=";
+    hash = "sha256-6UlNwEZcHUhRpfoefYYoWYaPuEyMI5PXiM/eryP2bXY=";
   };
   doCheck = true;
   checkPhase = ''
     runHook preCheck
     node_modules/.bin/prettier --check "src/**/*.{ts,js,astro,css,json,md}"
     node_modules/.bin/eslint "src/**/*.{ts,js,astro}"
+    node_modules/.bin/astro check
     runHook postCheck
   '';
   buildPhase = ''
