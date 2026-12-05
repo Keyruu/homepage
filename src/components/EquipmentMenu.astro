@@ -1,6 +1,5 @@
 ---
 import { getCollection } from "astro:content";
-import keyruuLogo from "../images/keyruu_logo.png";
 
 // The equipment menu is the tech sign's stall-front, so it reads the tech
 // collection itself rather than taking it from a page.
@@ -50,7 +49,7 @@ const groups = categories
       <div class="equip-actor">
         <span class="equip-actor-name">Keyruu</span>
         <div class="equip-actor-logo">
-          <img src={keyruuLogo.src} alt="" width={keyruuLogo.width} height={keyruuLogo.height} />
+          <canvas id="equip-art" width="48" height="72" aria-hidden="true"></canvas>
         </div>
       </div>
 
@@ -63,6 +62,9 @@ const groups = categories
                 type="button"
                 data-label={group.label}
                 data-count={group.items.length}
+                data-icons={JSON.stringify(
+                  group.items.map((item) => item.data.icon).filter((icon) => icon !== undefined),
+                )}
               >
                 <span class="equip-row-name">{group.label}</span>
                 <span class="equip-row-count">{group.items.length}</span>
@@ -270,11 +272,14 @@ const groups = categories
     overflow: hidden;
   }
 
-  .equip-actor-logo img {
+  /* A 48x72 canvas upscaled by ~4.5x, so the icons land as chunky pixels in
+     the same resolution the town itself is rendered at. */
+  .equip-actor-logo canvas {
     width: 100%;
     height: auto;
-    transform: rotate(90deg) scale(1.6);
-    filter: drop-shadow(0 0 16px rgba(79, 126, 230, 0.55));
+    max-height: 100%;
+    image-rendering: pixelated;
+    filter: drop-shadow(0 0 14px rgba(79, 126, 230, 0.5));
   }
 
   .equip-list {
@@ -492,6 +497,7 @@ const groups = categories
   const frame = menu?.querySelector(".equip-frame");
   const hand = document.getElementById("equip-hand");
   const marker = document.getElementById("equip-marker");
+  const art = document.getElementById("equip-art");
 
   if (
     menu instanceof HTMLElement &&
@@ -502,7 +508,8 @@ const groups = categories
     descCount !== null &&
     main instanceof HTMLElement &&
     hand instanceof HTMLElement &&
-    marker instanceof HTMLElement
+    marker instanceof HTMLElement &&
+    art instanceof HTMLCanvasElement
   ) {
     const categoryRows = [...categoryList.querySelectorAll(".equip-row")];
     const itemLists = [...itemsWrap.querySelectorAll("[data-category]")];
@@ -514,6 +521,57 @@ const groups = categories
     const visibleItems = (): HTMLElement[] => {
       const list = itemLists[category];
       return list === undefined ? [] : [...list.querySelectorAll(".equip-row")];
+    };
+
+    // The left slot is pixel art made from the category's own icons: drawn
+    // small, then blown up by CSS so the pixels stay hard-edged.
+    // shortcut: 6 icons fill the 48x72 canvas; enlarge it if a category grows.
+    const CELL = 24;
+    const ICON = 20;
+    const COLUMNS = 2;
+    const iconCache = new Map<string, HTMLImageElement>();
+    let artRun = 0;
+
+    const drawArt = (): void => {
+      const ctx = art.getContext("2d");
+      if (ctx === null) return;
+      const icons = ((): string[] => {
+        try {
+          return JSON.parse(categoryRows[category]?.dataset.icons ?? "[]") as string[];
+        } catch {
+          return [];
+        }
+      })();
+      ctx.clearRect(0, 0, art.width, art.height);
+      const rows = Math.ceil(icons.length / COLUMNS);
+      const top = (art.height - rows * CELL) / 2;
+      const left = (art.width - COLUMNS * CELL) / 2;
+      const run = ++artRun;
+
+      icons.forEach((src, index) => {
+        let icon = iconCache.get(src);
+        if (icon === undefined) {
+          icon = new Image();
+          icon.src = src;
+          iconCache.set(src, icon);
+        }
+        const cached = icon;
+        const place = (): void => {
+          if (run !== artRun) return;
+          // An odd icon count leaves the last one alone on its row, so center
+          // it instead of leaving it hanging under the left column.
+          const alone = icons.length % COLUMNS !== 0 && index === icons.length - 1;
+          ctx.drawImage(
+            cached,
+            alone ? (art.width - ICON) / 2 : left + (index % COLUMNS) * CELL + (CELL - ICON) / 2,
+            top + Math.floor(index / COLUMNS) * CELL + (CELL - ICON) / 2,
+            ICON,
+            ICON,
+          );
+        };
+        if (cached.complete) place();
+        else cached.addEventListener("load", place, { once: true });
+      });
     };
 
     // Both cursors sit on the focused layer's selected row: the glove just
@@ -547,6 +605,7 @@ const groups = categories
       const data = categoryRows[category]?.dataset;
       descLabel.textContent = data?.label ?? "";
       descCount.textContent = `${data?.count ?? "0"} items`;
+      drawArt();
       placeCursors();
     };
 
