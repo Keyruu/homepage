@@ -12,10 +12,11 @@ const CAM_HEIGHT = CAM_POSITION.y;
 const LOWRES_WIDTH = 480;
 
 // The three repainted shop signs are the district links: a ray onto the
-// town finds which sign texture was hit and opens that district.
-const SIGN_ROUTES: { texture: string; href: string }[] = [
+// town finds which sign texture was hit and opens that district. The record
+// shop is a stall in this street, so its sign opens an overlay instead.
+const SIGN_ROUTES: { texture: string; href: string; shop?: boolean }[] = [
   { texture: "im_a0000_c_2f00", href: "/tech" },
-  { texture: "im_100000_c_6000", href: "/music" },
+  { texture: "im_100000_c_6000", href: "/music", shop: true },
   { texture: "im_130000_c_9000", href: "/blog" },
 ];
 
@@ -81,11 +82,13 @@ interface SignVisual {
   box: THREE.Box3;
   glow: number;
   href: string;
+  shop: boolean;
 }
 
 interface SignHit {
   material: THREE.Material;
   href: string;
+  shop: boolean;
 }
 
 const skyVertex = `
@@ -178,10 +181,14 @@ const readCamOverride = (): CamOverride | null => {
   };
 };
 
-export function mountTown(canvas: HTMLCanvasElement): {
+export function mountTown(
+  canvas: HTMLCanvasElement,
+  options: { onShop?: () => void } = {},
+): {
   start: () => void;
   stop: () => void;
 } | null {
+  const { onShop } = options;
   const host = canvas.parentElement;
   if (host === null) return null;
 
@@ -391,7 +398,14 @@ void main() {
 
       material.emissive = new THREE.Color(0xffcf7a);
       material.emissiveIntensity = 0;
-      signVisuals.push({ material, halo, box: hitBox, glow: 0, href: route.href });
+      signVisuals.push({
+        material,
+        halo,
+        box: hitBox,
+        glow: 0,
+        href: route.href,
+        shop: route.shop === true,
+      });
     });
   };
 
@@ -440,7 +454,9 @@ void main() {
     const sorted = candidates.sort((a, b) => a.depth - b.depth);
     const near: { visual: SignVisual; depth: number } | undefined =
       sorted.length > 0 ? sorted[0] : undefined;
-    return near === undefined ? null : { material: near.visual.material, href: near.visual.href };
+    return near === undefined
+      ? null
+      : { material: near.visual.material, href: near.visual.href, shop: near.visual.shop };
   };
 
   const place = (time: number): void => {
@@ -524,7 +540,9 @@ void main() {
 
   canvas.addEventListener("pointerdown", (event) => {
     const hit = pickSign(event.clientX, event.clientY);
-    if (hit !== null) window.location.href = hit.href;
+    if (hit === null) return;
+    if (hit.shop && onShop !== undefined) onShop();
+    else window.location.href = hit.href;
   });
 
   document.addEventListener("visibilitychange", () => {

@@ -1,0 +1,557 @@
+---
+import { getCollection } from "astro:content";
+
+// The record shop is the music stall inside Traverse Town, so it reads the
+// collection itself rather than taking it from whichever page mounts it.
+const allReleases = [...(await getCollection("music"))].sort(
+  (a, b) => b.data.releaseDate.valueOf() - a.data.releaseDate.valueOf(),
+);
+
+const shopReleases = allReleases.map((release) => ({
+  title: release.data.title,
+  artists: release.data.artists,
+  year: release.data.releaseDate.getFullYear(),
+  cover: release.data.cover,
+  tracks: release.data.tracks ?? [],
+  meta: `${release.data.releaseType} · ${release.data.releaseDate.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })}`,
+  href: release.data.spotify ?? release.data.appleMusic ?? release.data.youtube ?? "",
+}));
+---
+
+<section class="shop" id="record-shop" aria-label="Keyruu's Record Shop" hidden>
+  <div class="shop-frame">
+    <div class="shop-head">
+      <span class="shop-tab">Shop</span>
+      <span class="shop-name">Keyruu's Record Shop</span>
+      <div class="shop-actions">
+        <a class="shop-all" href="/music">All releases</a>
+        <button class="shop-close" id="shop-close" type="button" aria-label="Close the record shop">
+          ×
+        </button>
+      </div>
+    </div>
+
+    <div class="shop-main">
+      <img class="shop-hand" id="shop-hand" src="/cursors/finger.png" alt="" aria-hidden="true" />
+      <span class="shop-marker" id="shop-marker" aria-hidden="true"></span>
+      <ul class="shop-list" id="shop-list">
+        {
+          shopReleases.map((release, index) => (
+            <li>
+              <button
+                class="shop-row"
+                type="button"
+                data-index={index}
+                data-cover={release.cover}
+                data-artists={release.artists}
+                data-meta={release.meta}
+                data-href={release.href}
+              >
+                <img class="shop-row-icon" src={release.cover} alt="" width="20" height="20" />
+                <span class="shop-row-name">{release.title}</span>
+                <span class="shop-row-price">{release.year}</span>
+              </button>
+              {release.tracks.length > 1 && (
+                <ol class="shop-tracks">
+                  {release.tracks.map((track, trackIndex) => (
+                    <li class="shop-track">
+                      <span>{track}</span>
+                      <span class="shop-track-number">{trackIndex + 1}</span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))
+        }
+      </ul>
+
+      <div class="shop-preview">
+        <img class="shop-cover" id="shop-cover" src={shopReleases[0]?.cover} alt="" />
+      </div>
+    </div>
+
+    <div class="shop-foot">
+      <div class="shop-desc">
+        <span class="shop-desc-line" id="shop-desc-artists"></span>
+        <span class="shop-desc-line shop-desc-meta" id="shop-desc-meta"></span>
+        <a
+          class="shop-desc-link"
+          id="shop-desc-link"
+          href={shopReleases[0]?.href}
+          target="_blank"
+          rel="noopener noreferrer">Listen</a
+        >
+      </div>
+      <div class="shop-munny">
+        <span class="shop-munny-label">Munny</span>
+        <span class="shop-munny-value">{shopReleases.length}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* ---- the Kingdom Hearts record shop ---- */
+
+  .shop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(0.6rem, 3vh, 2rem);
+    font-family: "Satoshi", sans-serif;
+    color: #dbe6ff;
+    /* The town keeps running behind the shop, so only dim it. */
+    background: rgba(3, 6, 20, 0.62);
+  }
+
+  .shop[hidden] {
+    display: none;
+  }
+
+  /* The page's keyhole sits behind the shop, where it can neither be clicked
+     nor shown; visibility also keeps it out of the tab order. */
+  :global(html.shop-open .keyhole) {
+    visibility: hidden;
+  }
+
+  .shop-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+    width: min(1080px, 100%);
+    height: min(660px, 100%);
+    padding: 0.9rem 1.1rem 1.1rem;
+    border-radius: 22px;
+    background: linear-gradient(180deg, #0d1e57 0%, #14296e 42%, #0b1745 100%);
+    box-shadow:
+      inset 0 0 0 2px #7fa6ff88,
+      inset 0 0 0 5px #0a1236,
+      inset 0 0 70px #1b3a8f66,
+      0 30px 80px rgba(0, 0, 0, 0.7);
+  }
+
+  .shop-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .shop-tab {
+    padding: 0.3rem 1.7rem 0.3rem 1rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #eef4ff;
+    background: linear-gradient(180deg, #3a68d8, #16307d);
+    border-radius: 10px 22px 22px 10px;
+    box-shadow:
+      inset 0 0 0 2px #8fb4ff55,
+      0 4px 14px rgba(0, 0, 0, 0.4);
+    text-shadow: 0 2px 0 #0a1740;
+  }
+
+  .shop-name {
+    font-size: 1.1rem;
+    letter-spacing: 0.04em;
+    color: #eef4ff;
+    text-shadow: 0 2px 0 #08133a;
+  }
+
+  .shop-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+  }
+
+  .shop-all {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #ffe07a;
+    text-decoration: none;
+  }
+
+  .shop-all:hover {
+    color: #fff6cf;
+  }
+
+  .shop-close {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(180deg, #3a68d8, #16307d);
+    box-shadow: inset 0 0 0 2px #8fb4ff55;
+    color: #eef4ff;
+    font: inherit;
+    font-size: 1.15rem;
+    line-height: 1;
+  }
+
+  .shop-close:hover {
+    color: #fff6cf;
+  }
+
+  .shop-main {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(160px, 24vw, 280px);
+    gap: 1rem;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .shop-list {
+    list-style: none;
+    margin: 0;
+    padding: 0.35rem 0.4rem;
+    overflow-y: auto;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #08123466, #040a2666);
+    box-shadow: inset 0 0 0 1px #4a6fd044;
+  }
+
+  .shop-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.32rem 0.9rem 0.32rem 0.7rem;
+    border: none;
+    border-radius: 999px;
+    background: none;
+    font: inherit;
+    text-align: left;
+    color: #cfe0ff;
+  }
+
+  /* The glove points at the selected item, sitting on the list's left border
+     without pushing the rows in. */
+  .shop-hand {
+    position: absolute;
+    left: -1.2rem;
+    z-index: 2;
+    width: 1.7rem;
+    height: 1.7rem;
+    transform: translateY(-50%) rotate(125deg);
+    image-rendering: pixelated;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+    transition: top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
+  }
+
+  /* Small ember on the selected row's top-right corner; it slides from item
+     to item as the selection moves. */
+  .shop-marker {
+    position: absolute;
+    left: 0;
+    z-index: 2;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff6c4 0%, #ffb03a 45%, #ff5a00 72%, transparent 78%);
+    box-shadow: 0 0 10px 2px rgba(255, 150, 40, 0.85);
+    pointer-events: none;
+    transition:
+      top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
+      left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
+    animation: shop-ember 1.8s ease-in-out infinite;
+  }
+
+  @keyframes shop-ember {
+    0%,
+    100% {
+      opacity: 0.75;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  .shop-row.is-active {
+    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    color: #ffffff;
+    box-shadow:
+      inset 0 0 0 1px #bcd4ff99,
+      0 0 18px #4f7ee655;
+  }
+
+  .shop-row-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    object-fit: cover;
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+  }
+
+  .shop-row-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 1rem;
+  }
+
+  .shop-row-price {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .shop-tracks {
+    list-style: none;
+    margin: 0.1rem 0 0.3rem 2.3rem;
+    padding: 0;
+  }
+
+  .shop-track {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 1.75rem;
+    gap: 0.5rem;
+    padding: 0.1rem 0.7rem 0.1rem 0;
+    font-size: 0.82rem;
+    color: #9fb6ea;
+  }
+
+  .shop-track-number {
+    text-align: right;
+    font-family: "MapleMonoNormalNL", monospace;
+    color: #7d95cc;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .shop-preview {
+    display: grid;
+    place-items: center;
+    align-self: start;
+    aspect-ratio: 1;
+    padding: 0.9rem;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #0a1638, #050c26);
+    box-shadow:
+      inset 0 0 0 3px #0a1236,
+      inset 0 0 0 5px #9fc0ff55,
+      0 0 40px #1b3a8f66;
+  }
+
+  .shop-cover {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 10px;
+    box-shadow:
+      0 12px 40px rgba(0, 0, 0, 0.65),
+      0 0 0 1px rgba(255, 255, 255, 0.15);
+  }
+
+  .shop-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem;
+    align-items: end;
+  }
+
+  .shop-desc {
+    padding: 0.65rem 1rem;
+    border-radius: 14px;
+    background: linear-gradient(180deg, #0b1745, #071130);
+    box-shadow: inset 0 0 0 2px #2c4a9e88;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: #cfe0ff;
+  }
+
+  .shop-desc-line {
+    display: block;
+  }
+
+  .shop-desc-meta {
+    color: #8fa8dd;
+  }
+
+  .shop-desc-link {
+    display: inline-block;
+    margin-top: 0.15rem;
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #ffe07a;
+    text-decoration: none;
+  }
+
+  .shop-desc-link:hover {
+    color: #fff6cf;
+  }
+
+  .shop-munny {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+  }
+
+  .shop-munny-label {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #ffe07a;
+  }
+
+  .shop-munny-value {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 1.7rem;
+    color: #fff3b0;
+    text-shadow: 0 0 18px #ffd76a88;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 760px) {
+    .shop-main {
+      grid-template-columns: 1fr;
+    }
+    .shop-preview {
+      display: none;
+    }
+    .shop-foot {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<script>
+  const shop = document.getElementById("record-shop");
+  const closeButton = document.getElementById("shop-close");
+  const list = document.getElementById("shop-list");
+  const cover = document.getElementById("shop-cover");
+  const artists = document.getElementById("shop-desc-artists");
+  const meta = document.getElementById("shop-desc-meta");
+  const link = document.getElementById("shop-desc-link");
+  const main = list?.closest(".shop-main");
+  const hand = document.getElementById("shop-hand");
+  const marker = document.getElementById("shop-marker");
+
+  if (
+    shop instanceof HTMLElement &&
+    closeButton instanceof HTMLButtonElement &&
+    list !== null &&
+    cover instanceof HTMLImageElement &&
+    artists !== null &&
+    meta !== null &&
+    link instanceof HTMLAnchorElement &&
+    main instanceof HTMLElement &&
+    hand instanceof HTMLElement &&
+    marker instanceof HTMLElement
+  ) {
+    const rows = [...list.querySelectorAll(".shop-row")];
+    let selected = 0;
+    let previousFocus: Element | null = null;
+
+    // Both cursors sit on the selected row's geometry: the glove on the
+    // list's left border, the ember on the row's top-right corner.
+    const placeCursors = (): void => {
+      const row = rows[selected];
+      if (row === undefined) return;
+      const box = row.getBoundingClientRect();
+      const frame = main.getBoundingClientRect();
+      const top = box.top - frame.top;
+      hand.style.top = `${String(top + box.height / 2)}px`;
+      marker.style.top = `${String(top - 4)}px`;
+      marker.style.left = `${String(box.right - frame.left - 20)}px`;
+    };
+
+    const select = (next: number): void => {
+      if (rows.length === 0) return;
+      selected = (next + rows.length) % rows.length;
+      rows.forEach((row, i) => row.classList.toggle("is-active", i === selected));
+      const data = rows[selected]?.dataset;
+      if (data === undefined) return;
+      cover.src = data.cover ?? "";
+      artists.textContent = data.artists ?? "";
+      meta.textContent = data.meta ?? "";
+      link.href = data.href === "" || data.href === undefined ? "#" : data.href;
+      placeCursors();
+    };
+
+    const openSelected = (): void => {
+      const href = rows[selected]?.dataset.href;
+      if (href !== undefined && href !== "") window.open(href, "_blank", "noopener");
+    };
+
+    const setOpen = (on: boolean): void => {
+      if (on === !shop.hidden) return;
+      document.documentElement.classList.toggle("shop-open", on);
+      if (on) {
+        previousFocus = document.activeElement;
+        shop.hidden = false;
+        select(selected);
+        // The click that opened the shop still moves focus to the body, so
+        // the row takes it on the next frame.
+        requestAnimationFrame(() => {
+          rows[selected]?.focus();
+        });
+        return;
+      }
+      shop.hidden = true;
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    };
+
+    closeButton.addEventListener("click", () => {
+      setOpen(false);
+    });
+
+    // The town's music sign asks for the shop instead of navigating to it.
+    document.addEventListener("record-shop", (event) => {
+      setOpen((event as CustomEvent<boolean>).detail);
+    });
+
+    list.addEventListener("scroll", placeCursors);
+    window.addEventListener("resize", placeCursors);
+
+    rows.forEach((row, index) => {
+      row.addEventListener("pointerenter", () => {
+        select(index);
+      });
+      row.addEventListener("click", () => {
+        select(index);
+        openSelected();
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (shop.hidden) return;
+      if (event.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      const rowFocused = document.activeElement?.closest(".shop-row") != null;
+      if (event.key === "ArrowDown" || event.key === "j") {
+        select(selected + 1);
+        event.preventDefault();
+      } else if (event.key === "ArrowUp" || event.key === "k") {
+        select(selected - 1);
+        event.preventDefault();
+      } else if (event.key === "Enter" && !rowFocused) {
+        openSelected();
+        event.preventDefault();
+      }
+    });
+
+    select(0);
+  }
+</script>

@@ -3,6 +3,7 @@ import BaseHead from "../components/BaseHead.astro";
 import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import Keyhole from "../components/Keyhole.astro";
+import RecordShop from "../components/RecordShop.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
 ---
 
@@ -132,6 +133,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
         <Keyhole id="town-toggle" label="Enter Traverse Town" />
       </div>
     </main>
+    <RecordShop />
     <Footer />
     <script>
       const canvas = document.getElementById("town");
@@ -154,7 +156,12 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
           loading = true;
           void (async () => {
             const { mountTown } = await import("../components/town-scene");
-            town = mountTown(canvas);
+            // The music sign is the record shop stall: open it over the town.
+            town = mountTown(canvas, {
+              onShop: () => {
+                document.dispatchEvent(new CustomEvent("record-shop", { detail: true }));
+              },
+            });
             loading = false;
             if (stage.classList.contains("game-mode")) town?.start();
           })();
