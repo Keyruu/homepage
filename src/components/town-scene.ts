@@ -14,9 +14,10 @@ const LOWRES_WIDTH = 480;
 // The three repainted shop signs are the district links: a ray onto the
 // town finds which sign texture was hit and opens that district. The record
 // shop is a stall in this street, so its sign opens an overlay instead.
+// This order is also the order the arrow keys walk them in.
 const SIGN_ROUTES: { texture: string; href: string; shop?: boolean }[] = [
-  { texture: "im_a0000_c_2f00", href: "/tech" },
   { texture: "im_100000_c_6000", href: "/music", shop: true },
+  { texture: "im_a0000_c_2f00", href: "/tech" },
   { texture: "im_130000_c_9000", href: "/blog" },
 ];
 
@@ -315,7 +316,7 @@ void main() {
     });
   };
   const signVisuals: SignVisual[] = [];
-  let hovered: THREE.Material | null = null;
+  let highlighted: THREE.Material | null = null;
 
   // Signs are texture faces on the town mesh, so find their geometry groups
   // once and hang a halo sprite plus an emissive boost off each one.
@@ -407,6 +408,14 @@ void main() {
         shop: route.shop === true,
       });
     });
+
+    // The glb yields the signs in file order, which is not a route order;
+    // sort them so the keyboard walk is music, tech, blog.
+    signVisuals.sort(
+      (a, b) =>
+        SIGN_ROUTES.findIndex((route) => route.href === a.href) -
+        SIGN_ROUTES.findIndex((route) => route.href === b.href),
+    );
   };
 
   // Hover targets are the sign's projected hit box: the sign, the door under
@@ -482,7 +491,7 @@ void main() {
 
   const drawFrame = (time: number): void => {
     for (const entry of signVisuals) {
-      const target = entry.material === hovered ? 1 : 0;
+      const target = entry.material === highlighted ? 1 : 0;
       entry.glow += (target - entry.glow) * 0.18;
       entry.material.emissiveIntensity = entry.glow * 0.18;
       const halo = entry.halo.material;
@@ -531,11 +540,11 @@ void main() {
 
   canvas.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse") return;
-    hovered = pickSign(event.clientX, event.clientY)?.material ?? null;
+    highlighted = pickSign(event.clientX, event.clientY)?.material ?? null;
   });
 
   canvas.addEventListener("pointerleave", () => {
-    hovered = null;
+    highlighted = null;
   });
 
   canvas.addEventListener("pointerdown", (event) => {
@@ -543,6 +552,39 @@ void main() {
     if (hit === null) return;
     if (hit.shop && onShop !== undefined) onShop();
     else window.location.href = hit.href;
+  });
+
+  // The street is also walkable from the keyboard: the arrows move the glow
+  // from sign to sign and Enter takes the one it is on. The shop owns the
+  // keyboard while it is open, so it claims those keys first.
+  const selectSign = (delta: number): void => {
+    if (signVisuals.length === 0) return;
+    const current = signVisuals.findIndex((entry) => entry.material === highlighted);
+    const next =
+      current === -1
+        ? Math.max(0, delta > 0 ? 0 : signVisuals.length - 1)
+        : (current + delta + signVisuals.length) % signVisuals.length;
+    highlighted = signVisuals[next]?.material ?? null;
+  };
+
+  document.addEventListener("keydown", (event) => {
+    if (!active || document.documentElement.classList.contains("shop-open")) return;
+    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
+      selectSign(1);
+      event.preventDefault();
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
+      selectSign(-1);
+      event.preventDefault();
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const visual = signVisuals.find((entry) => entry.material === highlighted);
+    if (visual === undefined) return;
+    event.preventDefault();
+    if (visual.shop && onShop !== undefined) onShop();
+    else window.location.href = visual.href;
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -558,6 +600,8 @@ void main() {
       renderer,
       scene01: postMaterial,
       pickAt: (x: number, y: number): string | null => pickSign(x, y)?.href ?? null,
+      highlight: (): string | null =>
+        signVisuals.find((entry) => entry.material === highlighted)?.href ?? null,
       boxes: () =>
         signVisuals.map((entry) => ({
           href: entry.href,
