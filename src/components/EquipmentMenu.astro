@@ -1,50 +1,44 @@
 ---
 import { getCollection } from "astro:content";
+import { TECH_CATEGORIES } from "../tech-categories";
+import "../styles/game-ui.css";
 
 // The equipment menu is the tech sign's stall-front, so it reads the tech
 // collection itself rather than taking it from a page.
-const categories = [
-  { key: "language", label: "Languages" },
-  { key: "framework", label: "Frameworks" },
-  { key: "editor", label: "Editor" },
-  { key: "desktop", label: "Desktop" },
-  { key: "monitoring", label: "Monitoring" },
-  { key: "infra", label: "Infrastructure" },
-  { key: "cloud", label: "Cloud" },
-  { key: "tool", label: "Tools" },
-  { key: "gear", label: "Gear" },
-] as const;
-
-const tech = [...(await getCollection("tech"))].sort((a, b) =>
+const tech = (await getCollection("tech")).toSorted((a, b) =>
   a.data.name.localeCompare(b.data.name),
 );
 
-const groups = categories
-  .map((category) => ({
-    ...category,
-    items: tech.filter((entry) => entry.data.category === category.key),
-  }))
-  .filter((group) => group.items.length > 0);
+const groups = TECH_CATEGORIES.map((category) => ({
+  ...category,
+  items: tech.filter((entry) => entry.data.category === category.key),
+})).filter((group) => group.items.length > 0);
 ---
 
 <section class="equip" id="equipment-menu" aria-label="Keyruu's Equipment" hidden>
+  <button
+    class="equip-close kh-close kh-panel"
+    id="equipment-close"
+    type="button"
+    aria-label="Close the equipment menu"
+  >
+    ×
+  </button>
   <div class="equip-frame">
     <div class="equip-head">
       <span class="equip-tab">Equipment</span>
       <span class="equip-title">Keyruu's Equipment</span>
-      <button
-        class="equip-close equip-panel"
-        id="equipment-close"
-        type="button"
-        aria-label="Close the equipment menu"
-      >
-        ×
-      </button>
     </div>
 
     <div class="equip-main">
-      <img class="equip-hand" id="equip-hand" src="/cursors/finger.png" alt="" aria-hidden="true" />
-      <span class="equip-marker" id="equip-marker" aria-hidden="true"></span>
+      <img
+        class="equip-hand kh-hand"
+        id="equip-hand"
+        src="/cursors/finger.png"
+        alt=""
+        aria-hidden="true"
+      />
+      <span class="equip-marker kh-ember" id="equip-marker" aria-hidden="true"></span>
 
       <div class="equip-actor">
         <span class="equip-actor-name">Keyruu</span>
@@ -99,11 +93,11 @@ const groups = categories
     </div>
 
     <div class="equip-foot">
-      <div class="equip-desc equip-panel">
+      <div class="equip-desc kh-panel">
         <span class="equip-desc-label" id="equip-desc-label"></span>
         <span class="equip-desc-count" id="equip-desc-count"></span>
       </div>
-      <div class="equip-total equip-panel">
+      <div class="equip-total kh-panel">
         <span class="equip-total-label">Items</span>
         <span class="equip-total-value">{tech.length}</span>
       </div>
@@ -135,10 +129,6 @@ const groups = categories
     display: none;
   }
 
-  :global(html.equipment-open .keyhole) {
-    visibility: hidden;
-  }
-
   .equip-frame {
     display: flex;
     flex-direction: column;
@@ -159,15 +149,6 @@ const groups = categories
     from {
       opacity: 0;
     }
-  }
-
-  .equip-panel {
-    border-radius: 9px;
-    background: linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
-    box-shadow:
-      inset 0 0 0 1px rgba(168, 196, 255, 0.5),
-      inset 0 0 22px rgba(47, 87, 176, 0.25),
-      0 10px 26px rgba(0, 0, 0, 0.45);
   }
 
   .equip-head {
@@ -215,30 +196,20 @@ const groups = categories
       linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
   }
 
+  /* Same corner plate as the postbox: over the frame's top-right corner. */
   .equip-close {
-    display: grid;
-    place-items: center;
-    width: 2.9rem;
-    padding: 0;
-    border: none;
-    color: #eef4ff;
-    font: inherit;
-    font-size: 1.2rem;
-    line-height: 1;
-  }
-
-  .equip-close:hover {
-    color: #fff6cf;
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 3;
+    height: 2.9rem;
   }
 
   /* Selected with the arrows or the pointer: same blue pill as a row. */
   .equip-close.is-active {
     color: #ffffff;
-    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
-    box-shadow:
-      inset 0 1px 0 rgba(220, 233, 255, 0.6),
-      inset 0 0 0 1px #bcd4ff99,
-      0 0 18px #4f7ee655;
+    background: var(--kh-pill);
+    box-shadow: var(--kh-pill-shadow);
   }
 
   /* Keyboard focus (Tab) only: a pointer hover selects with the blue pill. */
@@ -269,11 +240,8 @@ const groups = categories
   .equip-actor-name {
     padding: 0.3rem 1rem;
     border-radius: 999px;
-    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
-    box-shadow:
-      inset 0 1px 0 rgba(220, 233, 255, 0.6),
-      inset 0 0 0 1px #bcd4ff99,
-      0 0 18px #4f7ee655;
+    background: var(--kh-pill);
+    box-shadow: var(--kh-pill-shadow);
     font-size: 1rem;
     text-align: center;
     color: #ffffff;
@@ -343,56 +311,17 @@ const groups = categories
     grid-template-columns: 22px minmax(0, 1fr);
   }
 
-  /* The glove points at the selected row of whichever layer is focused. */
+  /* The glove points at the selected row of whichever layer is focused; the
+     body of it is the shared .kh-hand. */
   .equip-hand {
-    position: absolute;
     left: 0;
-    z-index: 2;
-    width: 1.7rem;
-    height: 1.7rem;
-    transform: translateY(-50%) rotate(125deg);
-    image-rendering: pixelated;
-    pointer-events: none;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
-    transition:
-      top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
-      left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
-  }
-
-  .equip-marker {
-    position: absolute;
-    left: 0;
-    z-index: 2;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff6c4 0%, #ffb03a 45%, #ff5a00 72%, transparent 78%);
-    box-shadow: 0 0 10px 2px rgba(255, 150, 40, 0.85);
-    pointer-events: none;
-    transition:
-      top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
-      left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
-    animation: equip-ember 1.8s ease-in-out infinite;
-  }
-
-  @keyframes equip-ember {
-    0%,
-    100% {
-      opacity: 0.75;
-    }
-    50% {
-      opacity: 1;
-    }
   }
 
   /* The focused layer's row gets the full pill. */
   .equip-row.is-active {
-    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    background: var(--kh-pill);
     color: #ffffff;
-    box-shadow:
-      inset 0 1px 0 rgba(220, 233, 255, 0.6),
-      inset 0 0 0 1px #bcd4ff99,
-      0 0 18px #4f7ee655;
+    box-shadow: var(--kh-pill-shadow);
   }
 
   .equip-row:focus {
@@ -511,6 +440,9 @@ const groups = categories
 </style>
 
 <script>
+  import { OVERLAY_EVENT } from "./game-ui";
+  import { mountOverlay } from "./overlay";
+
   const menu = document.getElementById("equipment-menu");
   const closeButton = document.getElementById("equipment-close");
   const categoryList = document.getElementById("equip-categories");
@@ -518,7 +450,6 @@ const groups = categories
   const descLabel = document.getElementById("equip-desc-label");
   const descCount = document.getElementById("equip-desc-count");
   const main = menu?.querySelector(".equip-main");
-  const frame = menu?.querySelector(".equip-frame");
   const hand = document.getElementById("equip-hand");
   const marker = document.getElementById("equip-marker");
   const art = document.getElementById("equip-art");
@@ -535,17 +466,16 @@ const groups = categories
     marker instanceof HTMLElement &&
     art instanceof HTMLCanvasElement
   ) {
-    const categoryRows = [...categoryList.querySelectorAll(".equip-row")];
-    const itemLists = [...itemsWrap.querySelectorAll("[data-category]")];
+    const categoryRows = [...categoryList.querySelectorAll<HTMLElement>(".equip-row")];
+    const itemLists = [...itemsWrap.querySelectorAll<HTMLElement>("[data-category]")];
     let category = 0;
     let item = 0;
     let layer: "categories" | "items" = "categories";
     let onClose = false;
-    let previousFocus: Element | null = null;
 
     const visibleItems = (): HTMLElement[] => {
       const list = itemLists[category];
-      return list === undefined ? [] : [...list.querySelectorAll(".equip-row")];
+      return list === undefined ? [] : [...list.querySelectorAll<HTMLElement>(".equip-row")];
     };
 
     // Icons that are near-black (logos drawn in the page's own text colour)
@@ -590,8 +520,12 @@ const groups = categories
     const COLUMNS = 2;
     const iconCache = new Map<string, HTMLImageElement>();
     let artRun = 0;
+    let drawnCategory = -1;
 
     const drawArt = (): void => {
+      // Only a new category needs a new picture; row hovers must not repaint it.
+      if (drawnCategory === category) return;
+      drawnCategory = category;
       const ctx = art.getContext("2d");
       if (ctx === null) return;
       const icons = ((): string[] => {
@@ -731,52 +665,56 @@ const groups = categories
       if (href !== undefined && href !== "") window.open(href, "_blank", "noopener");
     };
 
-    // Enter on the category layer steps into the items instead of opening.
     const choose = (): void => {
       if (onClose) {
-        setOpen(false);
+        overlay.setOpen(false);
         return;
       }
       if (layer === "categories") setLayer("items");
       else openItem();
     };
 
-    const setOpen = (on: boolean): void => {
-      if (on === !menu.hidden) return;
-      document.documentElement.classList.toggle("equipment-open", on);
-      if (on) {
-        previousFocus = document.activeElement;
-        menu.hidden = false;
-        setLayer("categories");
-        // The scale-in moves the rows, so the cursors are measured again once
-        // the frame settles.
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          frame?.addEventListener("animationend", placeCursors, { once: true });
-        }
-        // The click that opened the menu lands on the body, so the row takes
-        // focus on the next frame.
-        requestAnimationFrame(() => {
-          categoryRows[category]?.focus();
-        });
-        return;
-      }
-      menu.hidden = true;
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
-    };
-
-    closeButton.addEventListener("pointerenter", () => {
-      onClose = true;
-      paint();
-    });
-
-    closeButton.addEventListener("click", () => {
-      setOpen(false);
-    });
-
-    // The town's tech sign asks for the menu instead of navigating to /tech.
-    document.addEventListener("equipment-menu", (event) => {
-      setOpen((event as CustomEvent<boolean>).detail);
-    });
+    const overlay = mountOverlay(
+      { root: menu, closeButton, event: OVERLAY_EVENT.equipment },
+      {
+        onOpen: () => {
+          setLayer("categories");
+        },
+        focusTarget: () => categoryRows[category],
+        onLayout: placeCursors,
+        onCloseHover: () => {
+          onClose = true;
+          paint();
+        },
+        onCloseLeave: () => {
+          onClose = false;
+          paint();
+        },
+        onKeydown: (event) => {
+          if (event.key === "ArrowDown" || event.key === "j") {
+            walk(1);
+            return true;
+          }
+          if (event.key === "ArrowUp" || event.key === "k") {
+            walk(-1);
+            return true;
+          }
+          if (event.key === "ArrowRight" || event.key === "l") {
+            setLayer("items");
+            return true;
+          }
+          if (event.key === "ArrowLeft" || event.key === "h") {
+            setLayer("categories");
+            return true;
+          }
+          if (event.key === "Enter" || event.key === " ") {
+            choose();
+            return true;
+          }
+          return false;
+        },
+      },
+    );
 
     categoryList.addEventListener("scroll", placeCursors);
     itemsWrap.addEventListener("scroll", placeCursors);
@@ -808,30 +746,6 @@ const groups = categories
           openItem();
         });
       });
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (menu.hidden) return;
-      if (event.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-      if (event.key === "ArrowDown" || event.key === "j") {
-        walk(1);
-        event.preventDefault();
-      } else if (event.key === "ArrowUp" || event.key === "k") {
-        walk(-1);
-        event.preventDefault();
-      } else if (event.key === "ArrowRight" || event.key === "l") {
-        setLayer("items");
-        event.preventDefault();
-      } else if (event.key === "ArrowLeft" || event.key === "h") {
-        setLayer("categories");
-        event.preventDefault();
-      } else if (event.key === "Enter" || event.key === " ") {
-        choose();
-        event.preventDefault();
-      }
     });
 
     paint();

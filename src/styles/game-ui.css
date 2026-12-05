@@ -1,0 +1,89 @@
+/* ---- the game modes' shared chrome: plates, pills, the glove and the ember ---- */
+
+:root {
+  /* The blue pill every selectable row and the close plate turn into. */
+  --kh-pill: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+  --kh-pill-shadow:
+    inset 0 1px 0 rgba(220, 233, 255, 0.6), inset 0 0 0 1px #bcd4ff99, 0 0 18px #4f7ee655;
+}
+
+/* The dark blue plate the shop's panels and its footer plates are cut from. */
+.kh-panel {
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
+  box-shadow:
+    inset 0 0 0 1px rgba(168, 196, 255, 0.5),
+    inset 0 0 22px rgba(47, 87, 176, 0.25),
+    0 10px 26px rgba(0, 0, 0, 0.45);
+}
+
+/* The square plate in the corner that leaves the stall. */
+.kh-close {
+  display: grid;
+  place-items: center;
+  width: 2.9rem;
+  padding: 0;
+  border: none;
+  color: #eef4ff;
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+}
+
+.kh-close:hover {
+  color: #fff6cf;
+}
+
+/* The glove that points at the selection and the ember on its corner. */
+.kh-hand {
+  position: absolute;
+  z-index: 2;
+  width: 1.7rem;
+  height: 1.7rem;
+  transform: translateY(-50%) rotate(125deg);
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+  transition:
+    top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
+    left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
+}
+
+.kh-ember {
+  position: absolute;
+  left: 0;
+  z-index: 2;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c4 0%, #ffb03a 45%, #ff5a00 72%, transparent 78%);
+  box-shadow: 0 0 10px 2px rgba(255, 150, 40, 0.85);
+  pointer-events: none;
+  transition:
+    top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
+    left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
+  animation: kh-ember 1.8s ease-in-out infinite;
+}
+
+@keyframes kh-ember {
+  0%,
+  100% {
+    opacity: 0.75;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* A stall covers the town, so the keyhole behind it steps out of the tab order. */
+html.overlay-open .keyhole {
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kh-hand,
+  .kh-ember {
+    animation: none;
+    transition: none;
+  }
+}

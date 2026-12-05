@@ -5,6 +5,19 @@ import astro from "eslint-plugin-astro";
 import tseslint from "typescript-eslint";
 import prettier from "eslint-config-prettier";
 
+// DOM work is imperative by nature, so the modules that drive it opt out of the
+// functional rules the rest of the site follows.
+const domRules = {
+  "functional/no-expression-statements": "off",
+  "functional/no-conditional-statements": "off",
+  "functional/no-return-void": "off",
+  "functional/immutable-data": "off",
+  "functional/no-let": "off",
+  "functional/no-loop-statements": "off",
+  "functional/functional-parameters": "off",
+  "functional/prefer-immutable-types": "off",
+};
+
 export default defineConfig(
   // Base configs
   eslint.configs.recommended,
@@ -73,13 +86,7 @@ export default defineConfig(
     files: ["**/*.astro/*.ts", "**/*.astro/*.js"],
     rules: {
       // Scripts use DOM APIs which are inherently imperative
-      "functional/no-expression-statements": "off",
-      "functional/no-conditional-statements": "off",
-      "functional/no-return-void": "off",
-      "functional/immutable-data": "off",
-      "functional/no-let": "off",
-      "functional/functional-parameters": "off",
-      "functional/prefer-immutable-types": "off",
+      ...domRules,
 
       // Type-aware rules don't work in virtual script files
       "@typescript-eslint/no-unsafe-assignment": "off",
@@ -90,19 +97,15 @@ export default defineConfig(
     },
   },
 
-  // three.js scene: a render loop, mutable uniforms and three's imperative API
+  // The game UI modules drive the DOM, a render loop and three's imperative API
   {
-    files: ["src/components/town-scene.ts", "src/components/cursor.ts"],
-    rules: {
-      "functional/no-expression-statements": "off",
-      "functional/no-conditional-statements": "off",
-      "functional/no-return-void": "off",
-      "functional/immutable-data": "off",
-      "functional/no-let": "off",
-      "functional/no-loop-statements": "off",
-      "functional/functional-parameters": "off",
-      "functional/prefer-immutable-types": "off",
-    },
+    files: [
+      "src/components/town-scene.ts",
+      "src/components/cursor.ts",
+      "src/components/overlay.ts",
+      "src/components/game-ui.ts",
+    ],
+    rules: domRules,
   },
 
   // JS config files — disable type-checked rules

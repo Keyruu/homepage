@@ -1,5 +1,6 @@
 ---
 import { getCollection } from "astro:content";
+import "../styles/game-ui.css";
 import { isPublished } from "../utils";
 
 // The postbox is the blog sign's stall-front, so it reads the blog collection
@@ -25,7 +26,13 @@ const letters = posts.map((post) => ({
     ×
   </button>
   <div class="mail-main" id="mail-main">
-    <img class="mail-hand" id="mail-hand" src="/cursors/finger.png" alt="" aria-hidden="true" />
+    <img
+      class="mail-hand kh-hand"
+      id="mail-hand"
+      src="/cursors/finger.png"
+      alt=""
+      aria-hidden="true"
+    />
     <div class="mail-scroll">
       <ul class="mail-list" id="mail-list">
         {
@@ -74,12 +81,6 @@ const letters = posts.map((post) => ({
     display: none;
   }
 
-  /* The keyhole sits behind the postbox, where it can neither be clicked nor
-     shown; visibility also keeps it out of the tab order. */
-  :global(html.mail-open .keyhole) {
-    visibility: hidden;
-  }
-
   /* Left padding is the rail the glove sits on, outside the scrolling list. */
   .mail-main {
     position: relative;
@@ -90,16 +91,12 @@ const letters = posts.map((post) => ({
     padding-left: 2rem;
   }
 
+  /* Bigger than the menu glove, and it only slides vertically; the body of it
+     is the shared .kh-hand. */
   .mail-hand {
-    position: absolute;
     left: 0.1rem;
-    z-index: 2;
     width: 1.9rem;
     height: 1.9rem;
-    transform: translateY(-50%) rotate(125deg);
-    image-rendering: pixelated;
-    pointer-events: none;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
     transition: top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
   }
 
@@ -400,6 +397,9 @@ const letters = posts.map((post) => ({
 </style>
 
 <script>
+  import { OVERLAY_EVENT } from "./game-ui";
+  import { mountOverlay } from "./overlay";
+
   const mail = document.getElementById("letterbox");
   const closeButton = document.getElementById("mail-close");
   const list = document.getElementById("mail-list");
@@ -419,7 +419,6 @@ const letters = posts.map((post) => ({
   ) {
     const letters = [...list.querySelectorAll<HTMLAnchorElement>(".mail-letter")];
     let selected = 0;
-    let previousFocus: Element | null = null;
 
     const placeHand = (): void => {
       const letter = letters[selected];
@@ -461,29 +460,27 @@ const letters = posts.map((post) => ({
       letters[selected]?.scrollIntoView({ block: "nearest" });
     };
 
-    const setOpen = (on: boolean): void => {
-      if (on === !mail.hidden) return;
-      document.documentElement.classList.toggle("mail-open", on);
-      if (on) {
-        previousFocus = document.activeElement;
-        mail.hidden = false;
-        select(0);
-        // The scale-in moves the rows, so the glove and rail are measured again
-        // once the list settles.
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          list.addEventListener("animationend", update, { once: true });
-        }
-        // The click that opened the postbox still moves focus to the body, so
-        // the first letter takes it on the next frame.
-        requestAnimationFrame(() => {
-          letters[selected]?.focus();
-          update();
-        });
-        return;
-      }
-      mail.hidden = true;
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
-    };
+    const overlay = mountOverlay(
+      { root: mail, closeButton, event: OVERLAY_EVENT.letters },
+      {
+        onOpen: () => {
+          select(0);
+        },
+        focusTarget: () => letters[selected],
+        onLayout: update,
+        onKeydown: (event) => {
+          if (event.key === "ArrowDown" || event.key === "j") {
+            walk(1);
+            return true;
+          }
+          if (event.key === "ArrowUp" || event.key === "k") {
+            walk(-1);
+            return true;
+          }
+          return false;
+        },
+      },
+    );
 
     // Dragging (or tapping) the rail scrolls the list to that point.
     const scrollToPointer = (clientY: number): void => {
@@ -510,29 +507,24 @@ const letters = posts.map((post) => ({
     });
 
     // The wheel scrolls the letters from anywhere over the dimmed town, not
-    // only while the pointer is on the list.
+    // only while the pointer is on the list. It scrolls instantly: the list's
+    // own smooth behaviour would restart on every tick and stutter.
     mail.addEventListener(
       "wheel",
       (event) => {
         if (event.target instanceof Node && list.contains(event.target)) return;
-        list.scrollTop += event.deltaMode === 1 ? event.deltaY * 16 : event.deltaY;
+        // Ctrl+wheel is the browser's zoom, not the postbox's scroll.
+        if (event.ctrlKey) return;
+        const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? list.clientHeight : 1;
+        list.scrollBy({ top: event.deltaY * scale, behavior: "instant" });
         event.preventDefault();
       },
       { passive: false },
     );
 
-    closeButton.addEventListener("click", () => {
-      setOpen(false);
-    });
-
     // Without a close button the dimmed town behind the letters does the job.
     mail.addEventListener("click", (event) => {
-      if (event.target === mail) setOpen(false);
-    });
-
-    // The town's blog sign asks for the postbox instead of navigating to it.
-    document.addEventListener("letterbox", (event) => {
-      setOpen((event as CustomEvent<boolean>).detail);
+      if (event.target === mail) overlay.setOpen(false);
     });
 
     list.addEventListener("scroll", update);
@@ -545,21 +537,6 @@ const letters = posts.map((post) => ({
       letter.addEventListener("focus", () => {
         select(index);
       });
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (mail.hidden) return;
-      if (event.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-      if (event.key === "ArrowDown" || event.key === "j") {
-        walk(1);
-        event.preventDefault();
-      } else if (event.key === "ArrowUp" || event.key === "k") {
-        walk(-1);
-        event.preventDefault();
-      }
     });
 
     select(0);

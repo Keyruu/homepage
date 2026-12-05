@@ -140,6 +140,8 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
     <Letterbox />
     <Footer />
     <script>
+      import { GAME_MODE_CLASS, GAME_MODE_EVENT } from "../components/game-ui";
+
       const canvas = document.getElementById("town");
       const toggle = document.getElementById("town-toggle");
       const label = document.querySelector(".keyhole-label");
@@ -159,28 +161,22 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
           if (town !== null || loading) return;
           loading = true;
           void (async () => {
-            const { mountTown } = await import("../components/town-scene");
-            // The music sign is the record shop stall: open it over the town.
-            // The sign stalls open their menus over the town.
-            town = mountTown(canvas, {
-              onShop: () => {
-                document.dispatchEvent(new CustomEvent("record-shop", { detail: true }));
-              },
-              onEquipment: () => {
-                document.dispatchEvent(new CustomEvent("equipment-menu", { detail: true }));
-              },
-              onLetters: () => {
-                document.dispatchEvent(new CustomEvent("letterbox", { detail: true }));
-              },
-            });
-            loading = false;
-            if (stage.classList.contains("game-mode")) town?.start();
+            try {
+              const { mountTown } = await import("../components/town-scene");
+              town = mountTown(canvas);
+              if (stage.classList.contains(GAME_MODE_CLASS)) town?.start();
+            } catch (error) {
+              // A failed chunk keeps the keyhole usable, so the next click retries.
+              console.error("Traverse Town failed to load", error);
+            } finally {
+              loading = false;
+            }
           })();
         };
 
         const setTown = (entering: boolean): void => {
-          stage.classList.toggle("game-mode", entering);
-          document.documentElement.classList.toggle("game-mode", entering);
+          stage.classList.toggle(GAME_MODE_CLASS, entering);
+          document.documentElement.classList.toggle(GAME_MODE_CLASS, entering);
           toggle.setAttribute("aria-pressed", String(entering));
           toggle.setAttribute(
             "aria-label",
@@ -188,11 +184,11 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
           );
           label.textContent = entering ? "Leave Traverse Town" : "Enter Traverse Town";
           // cursor.ts watches this to swap the site cursor for the glove.
-          document.dispatchEvent(new CustomEvent("game-mode"));
+          document.dispatchEvent(new CustomEvent(GAME_MODE_EVENT));
         };
 
         toggle.addEventListener("click", () => {
-          const entering = !stage.classList.contains("game-mode");
+          const entering = !stage.classList.contains(GAME_MODE_CLASS);
           setTown(entering);
           if (!entering) {
             town?.stop();

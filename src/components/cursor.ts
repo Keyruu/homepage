@@ -1,3 +1,5 @@
+import { GAME_MODE_EVENT, inGameMode } from "./game-ui";
+
 // A JS follower is the only way to animate a cursor: browsers ignore
 // animated cursor images in CSS. The CSS url() cursors stay as fallback.
 const HOTSPOT = 2;
@@ -59,8 +61,6 @@ export function mountCursor(): void {
   // Touch-primary devices keep their own cursor behaviour.
   if (window.matchMedia("(pointer: coarse)").matches) return;
 
-  const inGame = (): boolean => document.documentElement.classList.contains("game-mode");
-
   const root = buildCursor();
   const images = root.querySelectorAll("img");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -97,7 +97,7 @@ export function mountCursor(): void {
 
   document.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse") return;
-    if (!inGame()) {
+    if (!inGameMode()) {
       hide();
       return;
     }
@@ -108,7 +108,7 @@ export function mountCursor(): void {
   });
 
   document.addEventListener("pointerdown", (event) => {
-    if (inGame() && !reduced) spawnBurst(event.clientX, event.clientY);
+    if (inGameMode() && !reduced) spawnBurst(event.clientX, event.clientY);
     if (event.pointerType !== "mouse") return;
     pressed = true;
     root.classList.add("is-pressed");
@@ -127,13 +127,13 @@ export function mountCursor(): void {
 
   // The homepage fires this when the 3D town turns on or off: the glove only
   // replaces the native cursor while the town is on screen.
-  document.addEventListener("game-mode", () => {
-    document.documentElement.classList.toggle("has-site-cursor", inGame());
-    if (!inGame()) hide();
+  document.addEventListener(GAME_MODE_EVENT, () => {
+    document.documentElement.classList.toggle("has-site-cursor", inGameMode());
+    if (!inGameMode()) hide();
   });
 
   void ready.then(() => {
-    if (inGame()) document.documentElement.classList.add("has-site-cursor");
+    if (inGameMode()) document.documentElement.classList.add("has-site-cursor");
     root.classList.add("is-ready");
   });
 }

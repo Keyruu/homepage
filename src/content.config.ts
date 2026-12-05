@@ -1,6 +1,7 @@
 import { glob } from "astro/loaders";
 import { defineCollection } from "astro:content";
 import { z } from "astro/zod";
+import { TECH_CATEGORY_KEYS } from "./tech-categories";
 
 const blog = defineCollection({
   loader: glob({ base: "./src/content/blog", pattern: "**/*.{md,mdx}" }),
@@ -18,17 +19,7 @@ const tech = defineCollection({
   loader: glob({ base: "./src/content/tech", pattern: "**/*.md" }),
   schema: z.object({
     name: z.string(),
-    category: z.enum([
-      "language",
-      "framework",
-      "editor",
-      "desktop",
-      "monitoring",
-      "infra",
-      "cloud",
-      "tool",
-      "gear",
-    ]),
+    category: z.enum(TECH_CATEGORY_KEYS),
     url: z.url().optional(),
     icon: z.string().optional(),
   }),

@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { openOverlay, overlayOpen, type OverlayName } from "./game-ui";
 
 // Fixed hero framing: the shop street with the stairwell, drifting a few degrees.
 const FOV = 34;
@@ -8,17 +9,16 @@ const TARGET = new THREE.Vector3(2, 6, -6);
 const ORBIT_RADIUS = Math.hypot(CAM_POSITION.x - TARGET.x, CAM_POSITION.z - TARGET.z);
 const CAM_HEIGHT = CAM_POSITION.y;
 
-// The whole post pass renders at this width, then gets upscaled as chunky pixels.
+// The whole post pass renders at this size, then gets upscaled as chunky pixels.
 const LOWRES_WIDTH = 480;
-
-type SignOverlay = "shop" | "equipment" | "letters";
+const LOWRES_HEIGHT = 270;
 
 // The three repainted shop signs are the district links: a ray onto the
 // town finds which sign texture was hit and opens that district. The record
 // shop, the equipment menu and the postbox are stalls in this street, so
 // their signs open an overlay instead.
 // This order is also the order the arrow keys walk them in.
-const SIGN_ROUTES: { texture: string; href: string; overlay?: SignOverlay }[] = [
+const SIGN_ROUTES: { texture: string; href: string; overlay?: OverlayName }[] = [
   { texture: "im_100000_c_6000", href: "/music", overlay: "shop" },
   { texture: "im_a0000_c_2f00", href: "/tech", overlay: "equipment" },
   { texture: "im_130000_c_9000", href: "/blog", overlay: "letters" },
@@ -66,6 +66,15 @@ const DITHER_MAIN = `
   }
 `;
 
+// The exporter keeps one material per mesh, but both forms have to be handled.
+const materialsOf = (mesh: { material: THREE.Material | THREE.Material[] }): THREE.Material[] =>
+  Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+
+// Picking runs on every pointer move, so its scratch vectors are made once.
+const pickPoint = new THREE.Vector3();
+const pickProjected = new THREE.Vector3();
+const pickCenter = new THREE.Vector3();
+
 const makeSeeThrough = (material: THREE.Material): void => {
   material.onBeforeCompile = (shader) => {
     // vViewPosition is already a varying in the standard material, so the
@@ -86,13 +95,13 @@ interface SignVisual {
   box: THREE.Box3;
   glow: number;
   href: string;
-  overlay?: SignOverlay;
+  overlay?: OverlayName;
 }
 
 interface SignHit {
   material: THREE.Material;
   href: string;
-  overlay?: SignOverlay;
+  overlay?: OverlayName;
 }
 
 const skyVertex = `
@@ -139,15 +148,7 @@ uniform sampler2D tDiffuse;
 uniform vec2 uRes;
 varying vec2 vUv;
 
-float bayer2(vec2 a) {
-  a = floor(a);
-  return fract(a.x * 0.5 + a.y * a.y * 0.75);
-}
-
-float bayer4(vec2 a) {
-  return bayer2(0.5 * a) * 0.25 + bayer2(a);
-}
-
+${DITHER_FUNCS}
 void main() {
   vec3 c = texture2D(tDiffuse, vUv).rgb;
 
@@ -185,14 +186,10 @@ const readCamOverride = (): CamOverride | null => {
   };
 };
 
-export function mountTown(
-  canvas: HTMLCanvasElement,
-  options: { onShop?: () => void; onEquipment?: () => void; onLetters?: () => void } = {},
-): {
+export function mountTown(canvas: HTMLCanvasElement): {
   start: () => void;
   stop: () => void;
 } | null {
-  const { onShop, onEquipment, onLetters } = options;
   const host = canvas.parentElement;
   if (host === null) return null;
 
@@ -208,7 +205,8 @@ export function mountTown(
   renderer.toneMappingExposure = 1.7;
 
   const scene = new THREE.Scene();
-  const target = readCamOverride()?.target.clone() ?? TARGET.clone();
+  const override = readCamOverride();
+  const target = override?.target.clone() ?? TARGET.clone();
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 600);
 
   const sky = new THREE.Mesh(
@@ -253,7 +251,7 @@ export function mountTown(
   // Cinematic fog keeps the far roofs from popping against the sky.
   scene.fog = new THREE.FogExp2(0x232a52, 0.006);
 
-  const lowres = new THREE.WebGLRenderTarget(LOWRES_WIDTH, 270, {
+  const lowres = new THREE.WebGLRenderTarget(LOWRES_WIDTH, LOWRES_HEIGHT, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
     depthBuffer: true,
@@ -261,7 +259,7 @@ export function mountTown(
 
   const postScene = new THREE.Scene();
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const resolution = new THREE.Vector2(LOWRES_WIDTH, 270);
+  const resolution = new THREE.Vector2(LOWRES_WIDTH, LOWRES_HEIGHT);
   const postMaterial = new THREE.ShaderMaterial({
     uniforms: {
       tDiffuse: { value: lowres.texture },
@@ -302,7 +300,6 @@ void main() {
   });
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const override = readCamOverride();
   const view = { position: new THREE.Vector3(), target: target.clone(), manual: false };
   const baseAngle = Math.atan2(CAM_POSITION.x - target.x, CAM_POSITION.z - target.z);
   let raf = 0;
@@ -312,8 +309,7 @@ void main() {
   const applySeeThrough = (root: THREE.Object3D): void => {
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
-      const childMaterial = child.material as THREE.Material | THREE.Material[];
-      for (const material of Array.isArray(childMaterial) ? childMaterial : [childMaterial]) {
+      for (const material of materialsOf(child)) {
         if (SEE_THROUGH.includes(material.name)) makeSeeThrough(material);
       }
     });
@@ -330,43 +326,30 @@ void main() {
     const disc = haloTexture();
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
-      const childMaterial = child.material as THREE.Material | THREE.Material[];
-      const material = Array.isArray(childMaterial) ? childMaterial[0] : childMaterial;
+      const [material] = materialsOf(child);
       if (!(material instanceof THREE.MeshStandardMaterial)) return;
       const route = SIGN_ROUTES.find((entry) => material.name.startsWith(entry.texture));
       if (route === undefined) return;
       if (signVisuals.some((entry) => entry.material === material)) return;
 
+      // The signs are flat quads, so the first normal is the face normal.
       const geometry = child.geometry as THREE.BufferGeometry;
-      const positions = geometry.getAttribute("position") as THREE.BufferAttribute | undefined;
-      const normals = geometry.getAttribute("normal") as THREE.BufferAttribute | undefined;
-      const index = geometry.getIndex();
-      if (positions === undefined) return;
-
-      const box = new THREE.Box3();
-      const normal = new THREE.Vector3();
-      const point = new THREE.Vector3();
-      const total = index === null ? positions.count : index.count;
-      for (let i = 0; i < total; i += 1) {
-        const vertex = index === null ? i : index.getX(i);
-        point.fromBufferAttribute(positions, vertex);
-        box.expandByPoint(point);
-        if (normals !== undefined) {
-          normal.x += normals.getX(vertex);
-          normal.y += normals.getY(vertex);
-          normal.z += normals.getZ(vertex);
-        }
-      }
+      geometry.computeBoundingBox();
+      const localBox = geometry.boundingBox ?? new THREE.Box3();
+      const box = localBox.clone().applyMatrix4(child.matrixWorld);
       if (box.isEmpty()) return;
 
-      box.applyMatrix4(child.matrixWorld);
+      const normal = new THREE.Vector3(0, 1, 0);
+      const normals = geometry.getAttribute("normal") as THREE.BufferAttribute | undefined;
+      if (normals !== undefined) normal.fromBufferAttribute(normals, 0);
+      normal.transformDirection(child.matrixWorld).normalize();
+
       const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
       const radius = Math.max(size.x, size.y, size.z);
       // One sign texture is also smeared over a huge wall panel; only a
       // sign-sized quad should ever become a hover target.
       if (radius > 8 || radius < 0.2) return;
-      normal.transformDirection(child.matrixWorld).normalize();
 
       const halo = new THREE.Sprite(
         new THREE.SpriteMaterial({
@@ -390,11 +373,9 @@ void main() {
       // Click target reaches down the shop front so the door and the stall
       // under the sign count too. It scales with the sign, otherwise the small
       // mailbox plate would claim half the street.
-      const clamp = (value: number, min: number, max: number): number =>
-        Math.min(max, Math.max(min, value));
-      const side = clamp(size.x * 0.8, 0.5, 1.8);
-      const down = clamp(size.y * 2, 1.5, 3.6);
-      const depth = clamp(size.y * 1.2, 0.8, 2.4);
+      const side = THREE.MathUtils.clamp(size.x * 0.8, 0.5, 1.8);
+      const down = THREE.MathUtils.clamp(size.y * 2, 1.5, 3.6);
+      const depth = THREE.MathUtils.clamp(size.y * 1.2, 0.8, 2.4);
       const hitBox = new THREE.Box3(
         new THREE.Vector3(box.min.x - side, box.min.y - down, box.min.z - depth),
         new THREE.Vector3(box.max.x + side, box.max.y + size.y * 0.3, box.max.z + depth),
@@ -422,29 +403,29 @@ void main() {
   };
 
   // Hover targets are the sign's projected hit box: the sign, the door under
-  // it and the stall beside it all land in one padded 2D rectangle.
+  // it and the stall beside it all land in one padded 2D rectangle. The nearest
+  // box under the pointer wins, so two overlapping signs never fight.
   const pickSign = (clientX: number, clientY: number): SignHit | null => {
     if (townRoot === null) return null;
     const rect = canvas.getBoundingClientRect();
     const pad = 16;
-    const point = new THREE.Vector3();
-    const projected = new THREE.Vector3();
+    let nearest: SignVisual | null = null;
+    let nearestDepth = Number.POSITIVE_INFINITY;
 
-    const candidates: { visual: SignVisual; depth: number }[] = [];
     for (const visual of signVisuals) {
       let minX = Number.POSITIVE_INFINITY;
       let maxX = Number.NEGATIVE_INFINITY;
       let minY = Number.POSITIVE_INFINITY;
       let maxY = Number.NEGATIVE_INFINITY;
       for (let i = 0; i < 8; i += 1) {
-        point.set(
+        pickPoint.set(
           (i & 1) === 0 ? visual.box.min.x : visual.box.max.x,
           (i & 2) === 0 ? visual.box.min.y : visual.box.max.y,
           (i & 4) === 0 ? visual.box.min.z : visual.box.max.z,
         );
-        projected.copy(point).project(camera);
-        const px = rect.left + ((projected.x + 1) / 2) * rect.width;
-        const py = rect.top + ((1 - projected.y) / 2) * rect.height;
+        pickProjected.copy(pickPoint).project(camera);
+        const px = rect.left + ((pickProjected.x + 1) / 2) * rect.width;
+        const py = rect.top + ((1 - pickProjected.y) / 2) * rect.height;
         minX = Math.min(minX, px);
         maxX = Math.max(maxX, px);
         minY = Math.min(minY, py);
@@ -456,31 +437,20 @@ void main() {
         clientY >= minY - pad &&
         clientY <= maxY + pad;
       if (!inside) continue;
-      candidates.push({
-        visual,
-        depth: visual.box.getCenter(projected).distanceTo(camera.position),
-      });
+      const depth = visual.box.getCenter(pickCenter).distanceTo(camera.position);
+      if (depth >= nearestDepth) continue;
+      nearestDepth = depth;
+      nearest = visual;
     }
 
-    if (candidates.length === 0) return null;
-    const sorted = candidates.sort((a, b) => a.depth - b.depth);
-    const near: { visual: SignVisual; depth: number } | undefined =
-      sorted.length > 0 ? sorted[0] : undefined;
-    return near === undefined
-      ? null
-      : {
-          material: near.visual.material,
-          href: near.visual.href,
-          overlay: near.visual.overlay,
-        };
+    if (nearest === null) return null;
+    return { material: nearest.material, href: nearest.href, overlay: nearest.overlay };
   };
 
   // A sign with an overlay opens it over the town; anything else navigates.
-  const openSign = (sign: { href: string; overlay?: SignOverlay }): void => {
-    if (sign.overlay === "shop" && onShop !== undefined) onShop();
-    else if (sign.overlay === "equipment" && onEquipment !== undefined) onEquipment();
-    else if (sign.overlay === "letters" && onLetters !== undefined) onLetters();
-    else window.location.href = sign.href;
+  const openSign = (sign: { href: string; overlay?: OverlayName }): void => {
+    if (sign.overlay === undefined) window.location.href = sign.href;
+    else openOverlay(sign.overlay);
   };
 
   const place = (time: number): void => {
@@ -506,8 +476,8 @@ void main() {
 
   const drawFrame = (time: number): void => {
     for (const entry of signVisuals) {
-      const target = entry.material === highlighted ? 1 : 0;
-      entry.glow += (target - entry.glow) * 0.18;
+      const glowTarget = entry.material === highlighted ? 1 : 0;
+      entry.glow += (glowTarget - entry.glow) * 0.18;
       entry.material.emissiveIntensity = entry.glow * 0.18;
       const halo = entry.halo.material;
       if (halo instanceof THREE.SpriteMaterial) halo.opacity = entry.glow * 0.5;
@@ -581,14 +551,8 @@ void main() {
   };
 
   document.addEventListener("keydown", (event) => {
-    const html = document.documentElement;
-    if (
-      !active ||
-      html.classList.contains("shop-open") ||
-      html.classList.contains("equipment-open") ||
-      html.classList.contains("mail-open")
-    )
-      return;
+    // An open overlay owns the keyboard, so it claims those keys first.
+    if (!active || overlayOpen()) return;
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       selectSign(1);
       event.preventDefault();

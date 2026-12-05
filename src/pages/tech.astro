@@ -6,32 +6,10 @@ import { Image } from "astro:assets";
 import { SITE_TITLE } from "../consts";
 import { getCollection } from "astro:content";
 import ProjectCard from "../components/ProjectCard.astro";
+import { TECH_CATEGORIES } from "../tech-categories";
 
 const tech = await getCollection("tech");
 const projects = (await getCollection("projects")).toSorted((a, b) => a.data.order - b.data.order);
-
-const categories = [
-  "language",
-  "framework",
-  "editor",
-  "desktop",
-  "monitoring",
-  "infra",
-  "cloud",
-  "tool",
-  "gear",
-] as const;
-const categoryLabels: Record<(typeof categories)[number], string> = {
-  language: "Languages",
-  framework: "Frameworks",
-  editor: "Editor",
-  desktop: "Desktop",
-  monitoring: "Monitoring",
-  infra: "Infrastructure",
-  cloud: "Cloud",
-  tool: "Tools",
-  gear: "Gear",
-};
 ---
 
 <!doctype html>
@@ -109,12 +87,12 @@ const categoryLabels: Record<(typeof categories)[number], string> = {
       </div>
       <h1 class="section-title">tech</h1>
       {
-        categories.map((cat) => {
-          const items = tech.filter((t) => t.data.category === cat);
+        TECH_CATEGORIES.map((cat) => {
+          const items = tech.filter((t) => t.data.category === cat.key);
           return (
             items.length > 0 && (
               <div class="tech-category">
-                <p class="category-label">{categoryLabels[cat]}</p>
+                <p class="category-label">{cat.label}</p>
                 <div class="tech-items">
                   {items.map((t) =>
                     t.data.url ? (

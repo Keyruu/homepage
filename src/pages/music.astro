@@ -5,11 +5,9 @@ import Footer from "../components/Footer.astro";
 import NowPlaying from "../components/NowPlaying.astro";
 import ReleaseCard from "../components/ReleaseCard.astro";
 import { SITE_TITLE } from "../consts";
-import { getCollection } from "astro:content";
+import { getReleases } from "../releases";
 
-const allReleases = [...(await getCollection("music"))].sort(
-  (a, b) => b.data.releaseDate.valueOf() - a.data.releaseDate.valueOf(),
-);
+const allReleases = await getReleases();
 
 const newReleases = allReleases.filter((r) => r.data.releaseDate.getFullYear() >= 2022);
 const oldReleases = allReleases.filter((r) => r.data.releaseDate.getFullYear() < 2022);

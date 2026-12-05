@@ -1,13 +1,10 @@
 ---
-import { getCollection } from "astro:content";
+import "../styles/game-ui.css";
+import { getReleases, releaseLink } from "../releases";
 
 // The record shop is the music stall inside Traverse Town, so it reads the
-// collection itself rather than taking it from whichever page mounts it.
-const allReleases = [...(await getCollection("music"))].sort(
-  (a, b) => b.data.releaseDate.valueOf() - a.data.releaseDate.valueOf(),
-);
-
-const shopReleases = allReleases.map((release) => ({
+// releases itself rather than taking them from the music page.
+const shopReleases = (await getReleases()).map((release) => ({
   title: release.data.title,
   artists: release.data.artists,
   year: release.data.releaseDate.getFullYear(),
@@ -18,28 +15,34 @@ const shopReleases = allReleases.map((release) => ({
     day: "numeric",
     year: "numeric",
   })}`,
-  href: release.data.spotify ?? release.data.appleMusic ?? release.data.youtube ?? "",
+  href: releaseLink(release) ?? "",
 }));
 ---
 
 <section class="shop" id="record-shop" aria-label="Keyruu's Record Shop" hidden>
+  <button
+    class="shop-close kh-close kh-panel"
+    id="shop-close"
+    type="button"
+    aria-label="Close the record shop"
+  >
+    ×
+  </button>
   <div class="shop-frame">
     <div class="shop-head">
       <span class="shop-tab">Shop</span>
       <span class="shop-title">Keyruu's Record Shop</span>
-      <button
-        class="shop-close shop-panel"
-        id="shop-close"
-        type="button"
-        aria-label="Close the record shop"
-      >
-        ×
-      </button>
     </div>
 
     <div class="shop-main">
-      <img class="shop-hand" id="shop-hand" src="/cursors/finger.png" alt="" aria-hidden="true" />
-      <span class="shop-marker" id="shop-marker" aria-hidden="true"></span>
+      <img
+        class="shop-hand kh-hand"
+        id="shop-hand"
+        src="/cursors/finger.png"
+        alt=""
+        aria-hidden="true"
+      />
+      <span class="shop-marker kh-ember" id="shop-marker" aria-hidden="true"></span>
       <ul class="shop-list" id="shop-list">
         {
           shopReleases.map((release, index) => (
@@ -72,13 +75,13 @@ const shopReleases = allReleases.map((release) => ({
         }
       </ul>
 
-      <div class="shop-preview shop-panel">
+      <div class="shop-preview kh-panel">
         <img class="shop-cover" id="shop-cover" src={shopReleases[0]?.cover} alt="" />
       </div>
     </div>
 
     <div class="shop-foot">
-      <div class="shop-desc shop-panel">
+      <div class="shop-desc kh-panel">
         <span class="shop-desc-line" id="shop-desc-artists"></span>
         <span class="shop-desc-line shop-desc-meta" id="shop-desc-meta"></span>
         <a
@@ -89,7 +92,7 @@ const shopReleases = allReleases.map((release) => ({
           rel="noopener noreferrer">Listen</a
         >
       </div>
-      <div class="shop-munny shop-panel">
+      <div class="shop-munny kh-panel">
         <span class="shop-munny-label">Releases</span>
         <span class="shop-munny-value">{shopReleases.length}</span>
       </div>
@@ -122,12 +125,6 @@ const shopReleases = allReleases.map((release) => ({
     display: none;
   }
 
-  /* The page's keyhole sits behind the shop, where it can neither be clicked
-     nor shown; visibility also keeps it out of the tab order. */
-  :global(html.shop-open .keyhole) {
-    visibility: hidden;
-  }
-
   /* The game's shop is not one window: every piece floats on its own, and the
      gaps between them are the look. */
   .shop-frame {
@@ -151,15 +148,6 @@ const shopReleases = allReleases.map((release) => ({
     from {
       opacity: 0;
     }
-  }
-
-  .shop-panel {
-    border-radius: 9px;
-    background: linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
-    box-shadow:
-      inset 0 0 0 1px rgba(168, 196, 255, 0.5),
-      inset 0 0 22px rgba(47, 87, 176, 0.25),
-      0 10px 26px rgba(0, 0, 0, 0.45);
   }
 
   .shop-head {
@@ -209,30 +197,21 @@ const shopReleases = allReleases.map((release) => ({
       linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
   }
 
+  /* Selected with the arrows or the pointer: same blue pill as a row. */
+  /* Same corner plate as the postbox: over the frame's top-right corner. */
   .shop-close {
-    display: grid;
-    place-items: center;
-    width: 2.9rem;
-    padding: 0;
-    border: none;
-    color: #eef4ff;
-    font: inherit;
-    font-size: 1.2rem;
-    line-height: 1;
-  }
-
-  .shop-close:hover {
-    color: #fff6cf;
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 3;
+    height: 2.9rem;
   }
 
   /* Selected with the arrows or the pointer: same blue pill as a row. */
   .shop-close.is-active {
     color: #ffffff;
-    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
-    box-shadow:
-      inset 0 1px 0 rgba(220, 233, 255, 0.6),
-      inset 0 0 0 1px #bcd4ff99,
-      0 0 18px #4f7ee655;
+    background: var(--kh-pill);
+    box-shadow: var(--kh-pill-shadow);
   }
 
   /* Keyboard focus (Tab) only: a pointer hover selects with the blue pill. */
@@ -282,55 +261,16 @@ const shopReleases = allReleases.map((release) => ({
   }
 
   /* The glove points at the selected item, sitting on the list's left border
-     without pushing the rows in. */
+     without pushing the rows in; the body of it is the shared .kh-hand. */
   .shop-hand {
-    position: absolute;
     left: -1.2rem;
-    z-index: 2;
-    width: 1.7rem;
-    height: 1.7rem;
-    transform: translateY(-50%) rotate(125deg);
-    image-rendering: pixelated;
-    pointer-events: none;
-    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
     transition: top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
   }
 
-  /* Small ember on the selected row's top-right corner; it slides from item
-     to item as the selection moves. */
-  .shop-marker {
-    position: absolute;
-    left: 0;
-    z-index: 2;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: radial-gradient(circle, #fff6c4 0%, #ffb03a 45%, #ff5a00 72%, transparent 78%);
-    box-shadow: 0 0 10px 2px rgba(255, 150, 40, 0.85);
-    pointer-events: none;
-    transition:
-      top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
-      left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
-    animation: shop-ember 1.8s ease-in-out infinite;
-  }
-
-  @keyframes shop-ember {
-    0%,
-    100% {
-      opacity: 0.75;
-    }
-    50% {
-      opacity: 1;
-    }
-  }
-
   .shop-row.is-active {
-    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    background: var(--kh-pill);
     color: #ffffff;
-    box-shadow:
-      inset 0 1px 0 rgba(220, 233, 255, 0.6),
-      inset 0 0 0 1px #bcd4ff99,
-      0 0 18px #4f7ee655;
+    box-shadow: var(--kh-pill-shadow);
   }
 
   /* The blue pill is the selection indicator, so the browser's focus ring only
@@ -502,6 +442,9 @@ const shopReleases = allReleases.map((release) => ({
 </style>
 
 <script>
+  import { OVERLAY_EVENT } from "./game-ui";
+  import { mountOverlay } from "./overlay";
+
   const shop = document.getElementById("record-shop");
   const closeButton = document.getElementById("shop-close");
   const list = document.getElementById("shop-list");
@@ -528,9 +471,9 @@ const shopReleases = allReleases.map((release) => ({
     const rows = [...list.querySelectorAll<HTMLElement>(".shop-row")];
     // The close button is the last stop, so the arrows can reach it.
     const stops: HTMLElement[] = [...rows, closeButton];
-    const frame = shop.querySelector(".shop-frame");
     let selected = 0;
-    let previousFocus: Element | null = null;
+    // The row the selection falls back to once the pointer leaves the close plate.
+    let lastRow = 0;
 
     // Both cursors sit on the selected stop's geometry: the glove on the
     // list's left border, the ember on its top-right corner.
@@ -553,6 +496,7 @@ const shopReleases = allReleases.map((release) => ({
     const select = (next: number): void => {
       if (stops.length === 0) return;
       selected = (next + stops.length) % stops.length;
+      if (selected < rows.length) lastRow = selected;
       stops.forEach((stop, i) => stop.classList.toggle("is-active", i === selected));
       placeCursors();
       const data = rows[selected]?.dataset;
@@ -575,49 +519,45 @@ const shopReleases = allReleases.map((release) => ({
 
     const openSelected = (): void => {
       if (selected === rows.length) {
-        setOpen(false);
+        overlay.setOpen(false);
         return;
       }
       const href = rows[selected]?.dataset.href;
       if (href !== undefined && href !== "") window.open(href, "_blank", "noopener");
     };
 
-    const setOpen = (on: boolean): void => {
-      if (on === !shop.hidden) return;
-      document.documentElement.classList.toggle("shop-open", on);
-      if (on) {
-        previousFocus = document.activeElement;
-        shop.hidden = false;
-        selected = 0;
-        select(0);
-        // The scale-in moves the rows, so the glove and ember are measured
-        // again once the frame settles.
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          frame?.addEventListener("animationend", placeCursors, { once: true });
-        }
-        // The click that opened the shop still moves focus to the body, so
-        // the row takes it on the next frame.
-        requestAnimationFrame(() => {
-          rows[0]?.focus();
-        });
-        return;
-      }
-      shop.hidden = true;
-      if (previousFocus instanceof HTMLElement) previousFocus.focus();
-    };
-
-    closeButton.addEventListener("pointerenter", () => {
-      select(rows.length);
-    });
-
-    closeButton.addEventListener("click", () => {
-      setOpen(false);
-    });
-
-    // The town's music sign asks for the shop instead of navigating to it.
-    document.addEventListener("record-shop", (event) => {
-      setOpen((event as CustomEvent<boolean>).detail);
-    });
+    const overlay = mountOverlay(
+      { root: shop, closeButton, event: OVERLAY_EVENT.shop },
+      {
+        onOpen: () => {
+          select(0);
+        },
+        focusTarget: () => rows[0],
+        onLayout: placeCursors,
+        onCloseHover: () => {
+          select(rows.length);
+        },
+        onCloseLeave: () => {
+          select(lastRow);
+        },
+        onKeydown: (event) => {
+          if (event.key === "ArrowDown" || event.key === "j") {
+            walk(1);
+            return true;
+          }
+          if (event.key === "ArrowUp" || event.key === "k") {
+            walk(-1);
+            return true;
+          }
+          // A focused row already opens on Enter; only the close stop needs this.
+          if (event.key === "Enter" && document.activeElement?.closest(".shop-row") == null) {
+            openSelected();
+            return true;
+          }
+          return false;
+        },
+      },
+    );
 
     list.addEventListener("scroll", placeCursors);
     window.addEventListener("resize", placeCursors);
@@ -630,25 +570,6 @@ const shopReleases = allReleases.map((release) => ({
         select(index);
         openSelected();
       });
-    });
-
-    document.addEventListener("keydown", (event) => {
-      if (shop.hidden) return;
-      if (event.key === "Escape") {
-        setOpen(false);
-        return;
-      }
-      const rowFocused = document.activeElement?.closest(".shop-row") != null;
-      if (event.key === "ArrowDown" || event.key === "j") {
-        walk(1);
-        event.preventDefault();
-      } else if (event.key === "ArrowUp" || event.key === "k") {
-        walk(-1);
-        event.preventDefault();
-      } else if (event.key === "Enter" && !rowFocused) {
-        openSelected();
-        event.preventDefault();
-      }
     });
 
     select(0);
