@@ -3,8 +3,8 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 // Fixed hero framing: the shop street with the stairwell, drifting a few degrees.
 const FOV = 34;
-const CAM_POSITION = new THREE.Vector3(-4, 2, -30);
-const TARGET = new THREE.Vector3(0, 6, -6);
+const CAM_POSITION = new THREE.Vector3(-2, 2, -30);
+const TARGET = new THREE.Vector3(2, 6, -6);
 const ORBIT_RADIUS = Math.hypot(CAM_POSITION.x - TARGET.x, CAM_POSITION.z - TARGET.z);
 const CAM_HEIGHT = CAM_POSITION.y;
 
@@ -18,6 +18,75 @@ const SIGN_ROUTES: { texture: string; href: string }[] = [
   { texture: "im_100000_c_6000", href: "/music" },
   { texture: "im_130000_c_9000", href: "/blog" },
 ];
+
+// Soft warm disc that blooms behind a sign while it is hovered.
+const haloTexture = (): THREE.Texture => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 64;
+  const ctx = canvas.getContext("2d");
+  if (ctx !== null) {
+    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
+    gradient.addColorStop(0, "rgba(255, 236, 186, 0.9)");
+    gradient.addColorStop(0.5, "rgba(255, 186, 92, 0.4)");
+    gradient.addColorStop(1, "rgba(255, 150, 60, 0)");
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, 64, 64);
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+};
+
+// Lamp posts stand in front of the shop signs. Near the camera they dither
+// away so the sign stays readable and clickable; distant ones stay solid.
+// Per-sign nudge for the hover bloom, in world units: the music sign sits
+// behind a lamp so its glow reads better pushed forward and to the right.
+const SIGN_HALO_OFFSET: Partial<Record<string, [number, number, number]>> = {
+  im_100000_c_6000: [-0.7, -0.1, -0.8],
+};
+
+const SEE_THROUGH: string[] = ["im_b0000_c_3e00", "im_20000_c_3c00", "im_a0000_c_3200"];
+
+const DITHER_FUNCS = `
+float bayer2(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer4(vec2 a) { return bayer2(0.5 * a) * 0.25 + bayer2(a); }
+`;
+
+const DITHER_MAIN = `
+  {
+    float camDistance = length(vViewPosition);
+    float near = 1.0 - smoothstep(9.0, 21.0, camDistance);
+    if (near > 0.02 && bayer4(gl_FragCoord.xy) < near * 0.86) discard;
+  }
+`;
+
+const makeSeeThrough = (material: THREE.Material): void => {
+  material.onBeforeCompile = (shader) => {
+    // vViewPosition is already a varying in the standard material, so the
+    // dither only needs to hook the fragment stage.
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", `${DITHER_FUNCS}\nvoid main() {`)
+      .replace(
+        "#include <clipping_planes_fragment>",
+        `#include <clipping_planes_fragment>\n${DITHER_MAIN}`,
+      );
+  };
+  material.needsUpdate = true;
+};
+
+interface SignVisual {
+  material: THREE.MeshStandardMaterial;
+  halo: THREE.Sprite;
+  box: THREE.Box3;
+  glow: number;
+  href: string;
+}
+
+interface SignHit {
+  material: THREE.Material;
+  href: string;
+}
 
 const skyVertex = `
 varying vec3 vPos;
@@ -218,7 +287,6 @@ void main() {
     pointer.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
   });
 
-  const raycaster = new THREE.Raycaster();
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const override = readCamOverride();
   const view = { position: new THREE.Vector3(), target: target.clone(), manual: false };
@@ -226,6 +294,151 @@ void main() {
   let raf = 0;
 
   let townRoot: THREE.Object3D | null = null;
+
+  const applySeeThrough = (root: THREE.Object3D): void => {
+    root.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const childMaterial = child.material as THREE.Material | THREE.Material[];
+      for (const material of Array.isArray(childMaterial) ? childMaterial : [childMaterial]) {
+        if (SEE_THROUGH.includes(material.name)) makeSeeThrough(material);
+      }
+    });
+  };
+  const signVisuals: SignVisual[] = [];
+  let hovered: THREE.Material | null = null;
+
+  // Signs are texture faces on the town mesh, so find their geometry groups
+  // once and hang a halo sprite plus an emissive boost off each one.
+  // The exporter splits the town into one mesh per material, so a sign is
+  // simply the mesh whose material is one of the three repainted textures.
+  const buildSignVisuals = (root: THREE.Object3D): void => {
+    root.updateMatrixWorld(true);
+    const disc = haloTexture();
+    root.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const childMaterial = child.material as THREE.Material | THREE.Material[];
+      const material = Array.isArray(childMaterial) ? childMaterial[0] : childMaterial;
+      if (!(material instanceof THREE.MeshStandardMaterial)) return;
+      const route = SIGN_ROUTES.find((entry) => material.name.startsWith(entry.texture));
+      if (route === undefined) return;
+      if (signVisuals.some((entry) => entry.material === material)) return;
+
+      const geometry = child.geometry as THREE.BufferGeometry;
+      const positions = geometry.getAttribute("position") as THREE.BufferAttribute | undefined;
+      const normals = geometry.getAttribute("normal") as THREE.BufferAttribute | undefined;
+      const index = geometry.getIndex();
+      if (positions === undefined) return;
+
+      const box = new THREE.Box3();
+      const normal = new THREE.Vector3();
+      const point = new THREE.Vector3();
+      const total = index === null ? positions.count : index.count;
+      for (let i = 0; i < total; i += 1) {
+        const vertex = index === null ? i : index.getX(i);
+        point.fromBufferAttribute(positions, vertex);
+        box.expandByPoint(point);
+        if (normals !== undefined) {
+          normal.x += normals.getX(vertex);
+          normal.y += normals.getY(vertex);
+          normal.z += normals.getZ(vertex);
+        }
+      }
+      if (box.isEmpty()) return;
+
+      box.applyMatrix4(child.matrixWorld);
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      const radius = Math.max(size.x, size.y, size.z);
+      // One sign texture is also smeared over a huge wall panel; only a
+      // sign-sized quad should ever become a hover target.
+      if (radius > 8 || radius < 0.2) return;
+      normal.transformDirection(child.matrixWorld).normalize();
+
+      const halo = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: disc,
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false,
+          opacity: 0,
+        }),
+      );
+      halo.position.copy(center).addScaledVector(normal, radius * 0.35);
+      const offset: [number, number, number] | undefined = SIGN_HALO_OFFSET[route.texture];
+      if (offset !== undefined) {
+        halo.position.x += offset[0];
+        halo.position.y += offset[1];
+        halo.position.z += offset[2];
+      }
+      halo.scale.setScalar(radius * 1.6);
+      scene.add(halo);
+
+      // Click target reaches down the shop front so the door and the stall
+      // under the sign count too. It scales with the sign, otherwise the small
+      // mailbox plate would claim half the street.
+      const clamp = (value: number, min: number, max: number): number =>
+        Math.min(max, Math.max(min, value));
+      const side = clamp(size.x * 0.8, 0.5, 1.8);
+      const down = clamp(size.y * 2, 1.5, 3.6);
+      const depth = clamp(size.y * 1.2, 0.8, 2.4);
+      const hitBox = new THREE.Box3(
+        new THREE.Vector3(box.min.x - side, box.min.y - down, box.min.z - depth),
+        new THREE.Vector3(box.max.x + side, box.max.y + size.y * 0.3, box.max.z + depth),
+      );
+
+      material.emissive = new THREE.Color(0xffcf7a);
+      material.emissiveIntensity = 0;
+      signVisuals.push({ material, halo, box: hitBox, glow: 0, href: route.href });
+    });
+  };
+
+  // Hover targets are the sign's projected hit box: the sign, the door under
+  // it and the stall beside it all land in one padded 2D rectangle.
+  const pickSign = (clientX: number, clientY: number): SignHit | null => {
+    if (townRoot === null) return null;
+    const rect = canvas.getBoundingClientRect();
+    const pad = 16;
+    const point = new THREE.Vector3();
+    const projected = new THREE.Vector3();
+
+    const candidates: { visual: SignVisual; depth: number }[] = [];
+    for (const visual of signVisuals) {
+      let minX = Number.POSITIVE_INFINITY;
+      let maxX = Number.NEGATIVE_INFINITY;
+      let minY = Number.POSITIVE_INFINITY;
+      let maxY = Number.NEGATIVE_INFINITY;
+      for (let i = 0; i < 8; i += 1) {
+        point.set(
+          (i & 1) === 0 ? visual.box.min.x : visual.box.max.x,
+          (i & 2) === 0 ? visual.box.min.y : visual.box.max.y,
+          (i & 4) === 0 ? visual.box.min.z : visual.box.max.z,
+        );
+        projected.copy(point).project(camera);
+        const px = rect.left + ((projected.x + 1) / 2) * rect.width;
+        const py = rect.top + ((1 - projected.y) / 2) * rect.height;
+        minX = Math.min(minX, px);
+        maxX = Math.max(maxX, px);
+        minY = Math.min(minY, py);
+        maxY = Math.max(maxY, py);
+      }
+      const inside =
+        clientX >= minX - pad &&
+        clientX <= maxX + pad &&
+        clientY >= minY - pad &&
+        clientY <= maxY + pad;
+      if (!inside) continue;
+      candidates.push({
+        visual,
+        depth: visual.box.getCenter(projected).distanceTo(camera.position),
+      });
+    }
+
+    if (candidates.length === 0) return null;
+    const sorted = candidates.sort((a, b) => a.depth - b.depth);
+    const near: { visual: SignVisual; depth: number } | undefined =
+      sorted.length > 0 ? sorted[0] : undefined;
+    return near === undefined ? null : { material: near.visual.material, href: near.visual.href };
+  };
 
   const place = (time: number): void => {
     if (view.manual) {
@@ -249,6 +462,13 @@ void main() {
   };
 
   const drawFrame = (time: number): void => {
+    for (const entry of signVisuals) {
+      const target = entry.material === hovered ? 1 : 0;
+      entry.glow += (target - entry.glow) * 0.18;
+      entry.material.emissiveIntensity = entry.glow * 0.18;
+      const halo = entry.halo.material;
+      if (halo instanceof THREE.SpriteMaterial) halo.opacity = entry.glow * 0.5;
+    }
     place(time);
     renderer.setRenderTarget(lowres);
     renderer.render(scene, camera);
@@ -276,25 +496,18 @@ void main() {
     raf = 0;
   };
 
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType !== "mouse") return;
+    hovered = pickSign(event.clientX, event.clientY)?.material ?? null;
+  });
+
+  canvas.addEventListener("pointerleave", () => {
+    hovered = null;
+  });
+
   canvas.addEventListener("pointerdown", (event) => {
-    if (townRoot === null) return;
-    const rect = canvas.getBoundingClientRect();
-    const ndc = new THREE.Vector2(
-      ((event.clientX - rect.left) / rect.width) * 2 - 1,
-      -((event.clientY - rect.top) / rect.height) * 2 + 1,
-    );
-    raycaster.setFromCamera(ndc, camera);
-    const hits = raycaster.intersectObject(townRoot, true);
-    const hit: THREE.Intersection | undefined = hits.length > 0 ? hits[0] : undefined;
-    if (hit === undefined || hit.face === null) return;
-    const face = hit.face;
-    const mesh = hit.object as THREE.Mesh;
-    const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-    const material =
-      materials.length > face.materialIndex ? materials[face.materialIndex] : undefined;
-    if (material === undefined) return;
-    const route = SIGN_ROUTES.find((entry) => material.name.startsWith(entry.texture));
-    if (route !== undefined) window.location.href = route.href;
+    const hit = pickSign(event.clientX, event.clientY);
+    if (hit !== null) window.location.href = hit.href;
   });
 
   document.addEventListener("visibilitychange", () => {
@@ -309,6 +522,13 @@ void main() {
       camera,
       renderer,
       scene01: postMaterial,
+      pickAt: (x: number, y: number): string | null => pickSign(x, y)?.href ?? null,
+      boxes: () =>
+        signVisuals.map((entry) => ({
+          href: entry.href,
+          min: entry.box.min.toArray().map((v) => Number(v.toFixed(1))),
+          max: entry.box.max.toArray().map((v) => Number(v.toFixed(1))),
+        })),
       setCam: (p: number[], t: number[]): void => {
         view.manual = true;
         view.position.set(p[0] ?? 0, p[1] ?? 0, p[2] ?? 0);
@@ -340,6 +560,8 @@ void main() {
       });
       townRoot = gltf.scene;
       scene.add(gltf.scene);
+      applySeeThrough(gltf.scene);
+      buildSignVisuals(gltf.scene);
       host.classList.add("town-ready");
       start();
     },
