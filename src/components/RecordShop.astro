@@ -115,6 +115,7 @@ const shopReleases = allReleases.map((release) => ({
     background:
       linear-gradient(180deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%),
       linear-gradient(0deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%), rgba(3, 6, 20, 0.45);
+    animation: shop-dim 200ms ease-out both;
   }
 
   .shop[hidden] {
@@ -135,6 +136,21 @@ const shopReleases = allReleases.map((release) => ({
     gap: clamp(0.45rem, 1.1vh, 0.8rem);
     width: min(1080px, 100%);
     height: min(680px, 100%);
+    /* Comes in from just under size instead of appearing whole. */
+    animation: shop-in 260ms cubic-bezier(0.2, 0.85, 0.3, 1.1) both;
+  }
+
+  @keyframes shop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+
+  @keyframes shop-dim {
+    from {
+      opacity: 0;
+    }
   }
 
   .shop-panel {
@@ -454,6 +470,13 @@ const shopReleases = allReleases.map((release) => ({
       display: none;
     }
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    .shop,
+    .shop-frame {
+      animation: none;
+    }
+  }
 </style>
 
 <script>
@@ -481,6 +504,7 @@ const shopReleases = allReleases.map((release) => ({
     marker instanceof HTMLElement
   ) {
     const rows = [...list.querySelectorAll(".shop-row")];
+    const frame = shop.querySelector(".shop-frame");
     let selected = 0;
     let previousFocus: Element | null = null;
 
@@ -522,6 +546,11 @@ const shopReleases = allReleases.map((release) => ({
         previousFocus = document.activeElement;
         shop.hidden = false;
         select(selected);
+        // The scale-in moves the rows, so the glove and ember are measured
+        // again once the frame settles.
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          frame?.addEventListener("animationend", placeCursors, { once: true });
+        }
         // The click that opened the shop still moves focus to the body, so
         // the row takes it on the next frame.
         requestAnimationFrame(() => {
