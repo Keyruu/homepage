@@ -1,0 +1,675 @@
+---
+import { getCollection } from "astro:content";
+import keyruuLogo from "../images/keyruu_logo.png";
+
+// The equipment menu is the tech sign's stall-front, so it reads the tech
+// collection itself rather than taking it from a page.
+const categories = [
+  { key: "language", label: "Languages" },
+  { key: "framework", label: "Frameworks" },
+  { key: "editor", label: "Editor" },
+  { key: "desktop", label: "Desktop" },
+  { key: "monitoring", label: "Monitoring" },
+  { key: "infra", label: "Infrastructure" },
+  { key: "cloud", label: "Cloud" },
+  { key: "tool", label: "Tools" },
+  { key: "gear", label: "Gear" },
+] as const;
+
+const tech = [...(await getCollection("tech"))].sort((a, b) =>
+  a.data.name.localeCompare(b.data.name),
+);
+
+const groups = categories
+  .map((category) => ({
+    ...category,
+    items: tech.filter((entry) => entry.data.category === category.key),
+  }))
+  .filter((group) => group.items.length > 0);
+---
+
+<section class="equip" id="equipment-menu" aria-label="Keyruu's Equipment" hidden>
+  <div class="equip-frame">
+    <div class="equip-head">
+      <span class="equip-tab">Equipment</span>
+      <span class="equip-title">Keyruu's Equipment</span>
+      <button
+        class="equip-close equip-panel"
+        id="equipment-close"
+        type="button"
+        aria-label="Close the equipment menu"
+      >
+        ×
+      </button>
+    </div>
+
+    <div class="equip-main">
+      <img class="equip-hand" id="equip-hand" src="/cursors/finger.png" alt="" aria-hidden="true" />
+      <span class="equip-marker" id="equip-marker" aria-hidden="true"></span>
+
+      <div class="equip-actor">
+        <span class="equip-actor-name">Keyruu</span>
+        <div class="equip-actor-logo">
+          <img src={keyruuLogo.src} alt="" width={keyruuLogo.width} height={keyruuLogo.height} />
+        </div>
+      </div>
+
+      <ul class="equip-list equip-categories" id="equip-categories" aria-label="Categories">
+        {
+          groups.map((group) => (
+            <li>
+              <button
+                class="equip-row equip-row--category"
+                type="button"
+                data-label={group.label}
+                data-count={group.items.length}
+              >
+                <span class="equip-row-name">{group.label}</span>
+                <span class="equip-row-count">{group.items.length}</span>
+              </button>
+            </li>
+          ))
+        }
+      </ul>
+
+      <div class="equip-items" id="equip-items" aria-label="Items">
+        {
+          groups.map((group, groupIndex) => (
+            <ul class="equip-list" data-category={group.key} hidden={groupIndex > 0}>
+              {group.items.map((item) => (
+                <li>
+                  <button
+                    class="equip-row equip-row--item"
+                    type="button"
+                    data-href={item.data.url ?? ""}
+                  >
+                    <span class="equip-row-icon">
+                      {item.data.icon && <img src={item.data.icon} alt="" width="20" height="20" />}
+                    </span>
+                    <span class="equip-row-name">{item.data.name}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ))
+        }
+      </div>
+    </div>
+
+    <div class="equip-foot">
+      <div class="equip-desc equip-panel">
+        <span class="equip-desc-label" id="equip-desc-label"></span>
+        <span class="equip-desc-count" id="equip-desc-count"></span>
+      </div>
+      <div class="equip-total equip-panel">
+        <span class="equip-total-label">Items</span>
+        <span class="equip-total-value">{tech.length}</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  /* ---- the Kingdom Hearts equipment menu ---- */
+
+  .equip {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(1rem, 5vh, 2.5rem) clamp(0.75rem, 3vh, 2rem);
+    font-family: "Satoshi", sans-serif;
+    color: #dbe6ff;
+    /* Same dimming as the record shop: the street stays visible at the edges. */
+    background:
+      linear-gradient(180deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%),
+      linear-gradient(0deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%), rgba(3, 6, 20, 0.45);
+    animation: equip-dim 200ms ease-out both;
+  }
+
+  .equip[hidden] {
+    display: none;
+  }
+
+  :global(html.equipment-open .keyhole) {
+    visibility: hidden;
+  }
+
+  .equip-frame {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(0.45rem, 1.1vh, 0.8rem);
+    width: min(1120px, 100%);
+    height: min(680px, 100%);
+    animation: equip-in 260ms cubic-bezier(0.2, 0.85, 0.3, 1.1) both;
+  }
+
+  @keyframes equip-in {
+    from {
+      opacity: 0;
+      transform: scale(0.94);
+    }
+  }
+
+  @keyframes equip-dim {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .equip-panel {
+    border-radius: 9px;
+    background: linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
+    box-shadow:
+      inset 0 0 0 1px rgba(168, 196, 255, 0.5),
+      inset 0 0 22px rgba(47, 87, 176, 0.25),
+      0 10px 26px rgba(0, 0, 0, 0.45);
+  }
+
+  .equip-head {
+    display: flex;
+    align-items: stretch;
+    gap: 0.55rem;
+  }
+
+  .equip-tab {
+    align-self: center;
+    padding: 0.3rem 2.4rem;
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #eef4ff;
+    background: linear-gradient(180deg, #3a68d8, #16307d);
+    border-radius: 999px;
+    box-shadow:
+      inset 0 0 0 2px #8fb4ff55,
+      0 4px 14px rgba(0, 0, 0, 0.4);
+    text-shadow: 0 2px 0 #0a1740;
+  }
+
+  .equip-title {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.4rem 2.6rem;
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+    color: #eef4ff;
+    text-shadow: 0 2px 0 #08133a;
+    clip-path: polygon(
+      0 50%,
+      1.7rem 0,
+      calc(100% - 1.7rem) 0,
+      100% 50%,
+      calc(100% - 1.7rem) 100%,
+      1.7rem 100%
+    );
+    background:
+      linear-gradient(180deg, rgba(159, 192, 255, 0.5) 0 1px, transparent 1px),
+      linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
+  }
+
+  .equip-close {
+    display: grid;
+    place-items: center;
+    width: 2.9rem;
+    padding: 0;
+    border: none;
+    color: #eef4ff;
+    font: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+
+  .equip-close:hover {
+    color: #fff6cf;
+  }
+
+  /* Three layers, left to right: the character, the categories, the items. */
+  .equip-main {
+    position: relative;
+    display: grid;
+    grid-template-columns: clamp(150px, 19vw, 220px) minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 0.7rem;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .equip-actor {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    min-height: 0;
+  }
+
+  /* Keyruu is the root of the menu, so the nameplate carries the selected
+     pill the same way the chosen category does one layer in. */
+  .equip-actor-name {
+    padding: 0.3rem 1rem;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    box-shadow:
+      inset 0 1px 0 rgba(220, 233, 255, 0.6),
+      inset 0 0 0 1px #bcd4ff99,
+      0 0 18px #4f7ee655;
+    font-size: 0.95rem;
+    text-align: center;
+    color: #ffffff;
+  }
+
+  /* The wordmark stands on end like the character's weapon display. */
+  .equip-actor-logo {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+
+  .equip-actor-logo img {
+    width: 100%;
+    height: auto;
+    transform: rotate(90deg) scale(1.6);
+    filter: drop-shadow(0 0 16px rgba(79, 126, 230, 0.55));
+  }
+
+  .equip-list {
+    list-style: none;
+    margin: 0;
+    /* Room for the glove, which rides the selected row's left edge, so it
+       never overlaps the layer to the left. */
+    padding: 0 0 0 1.5rem;
+    overflow-y: auto;
+  }
+
+  .equip-list > li {
+    margin-bottom: 0.22rem;
+  }
+
+  .equip-items {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .equip-items .equip-list {
+    overflow: visible;
+  }
+
+  .equip-row {
+    position: relative;
+    display: grid;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    padding: 0.32rem 1rem;
+    border: none;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #0a1538, #04091f);
+    box-shadow: inset 0 1px 0 rgba(159, 192, 255, 0.4);
+    font: inherit;
+    text-align: left;
+    color: #cfe0ff;
+  }
+
+  .equip-row--category {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .equip-row--item {
+    grid-template-columns: 22px minmax(0, 1fr);
+  }
+
+  /* The glove points at the selected row of whichever layer is focused. */
+  .equip-hand {
+    position: absolute;
+    left: 0;
+    z-index: 2;
+    width: 1.7rem;
+    height: 1.7rem;
+    transform: translateY(-50%) rotate(125deg);
+    image-rendering: pixelated;
+    pointer-events: none;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+    transition:
+      top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
+      left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
+  }
+
+  .equip-marker {
+    position: absolute;
+    left: 0;
+    z-index: 2;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff6c4 0%, #ffb03a 45%, #ff5a00 72%, transparent 78%);
+    box-shadow: 0 0 10px 2px rgba(255, 150, 40, 0.85);
+    pointer-events: none;
+    transition:
+      top 0.22s cubic-bezier(0.3, 0.9, 0.4, 1),
+      left 0.22s cubic-bezier(0.3, 0.9, 0.4, 1);
+    animation: equip-ember 1.8s ease-in-out infinite;
+  }
+
+  @keyframes equip-ember {
+    0%,
+    100% {
+      opacity: 0.75;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  /* The focused layer's row gets the full pill. */
+  .equip-row.is-active {
+    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    color: #ffffff;
+    box-shadow:
+      inset 0 1px 0 rgba(220, 233, 255, 0.6),
+      inset 0 0 0 1px #bcd4ff99,
+      0 0 18px #4f7ee655;
+  }
+
+  .equip-row-icon {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+  }
+
+  .equip-row-icon img {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    object-fit: contain;
+  }
+
+  .equip-row-name {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 1rem;
+  }
+
+  .equip-row-count {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.95rem;
+    color: #8fa8dd;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .equip-row.is-active .equip-row-count {
+    color: #dbe6ff;
+  }
+
+  .equip-foot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.7rem;
+  }
+
+  .equip-desc {
+    display: flex;
+    align-items: baseline;
+    gap: 0.8rem;
+    padding: 0.65rem 1rem;
+    font-size: 0.95rem;
+    color: #cfe0ff;
+  }
+
+  .equip-desc-count {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #8fa8dd;
+  }
+
+  .equip-total {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6rem;
+    padding: 0.5rem 1rem;
+  }
+
+  .equip-total-label {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.75rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #ffe07a;
+  }
+
+  .equip-total-value {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 1.7rem;
+    color: #fff3b0;
+    text-shadow: 0 0 18px #ffd76a88;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 860px) {
+    .equip-main {
+      grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+    }
+    .equip-actor,
+    .equip-title {
+      display: none;
+    }
+    .equip-desc {
+      flex-direction: column;
+      gap: 0.15rem;
+    }
+  }
+
+  @media (max-width: 620px) {
+    .equip-foot {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .equip,
+    .equip-frame {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  const menu = document.getElementById("equipment-menu");
+  const closeButton = document.getElementById("equipment-close");
+  const categoryList = document.getElementById("equip-categories");
+  const itemsWrap = document.getElementById("equip-items");
+  const descLabel = document.getElementById("equip-desc-label");
+  const descCount = document.getElementById("equip-desc-count");
+  const main = menu?.querySelector(".equip-main");
+  const frame = menu?.querySelector(".equip-frame");
+  const hand = document.getElementById("equip-hand");
+  const marker = document.getElementById("equip-marker");
+
+  if (
+    menu instanceof HTMLElement &&
+    closeButton instanceof HTMLButtonElement &&
+    categoryList instanceof HTMLElement &&
+    itemsWrap instanceof HTMLElement &&
+    descLabel !== null &&
+    descCount !== null &&
+    main instanceof HTMLElement &&
+    hand instanceof HTMLElement &&
+    marker instanceof HTMLElement
+  ) {
+    const categoryRows = [...categoryList.querySelectorAll(".equip-row")];
+    const itemLists = [...itemsWrap.querySelectorAll("[data-category]")];
+    let category = 0;
+    let item = 0;
+    let layer: "categories" | "items" = "categories";
+    let previousFocus: Element | null = null;
+
+    const visibleItems = (): HTMLElement[] => {
+      const list = itemLists[category];
+      return list === undefined ? [] : [...list.querySelectorAll(".equip-row")];
+    };
+
+    // Both cursors sit on the focused layer's selected row: the glove just
+    // left of it, the ember on its top-right corner.
+    const placeCursors = (): void => {
+      if (menu.hidden) return;
+      const rows = layer === "categories" ? categoryRows : visibleItems();
+      const row = rows[layer === "categories" ? category : item];
+      if (row === undefined) return;
+      const box = row.getBoundingClientRect();
+      const bounds = main.getBoundingClientRect();
+      const top = box.top - bounds.top;
+      hand.style.top = `${String(top + box.height / 2)}px`;
+      hand.style.left = `${String(box.left - bounds.left - 22)}px`;
+      marker.style.top = `${String(top - 4)}px`;
+      marker.style.left = `${String(box.right - bounds.left - 20)}px`;
+    };
+
+    const paint = (): void => {
+      // A category stays lit while its items are browsed, so the path taken is
+      // still visible one layer deeper.
+      categoryRows.forEach((row, index) => {
+        row.classList.toggle("is-active", index === category);
+      });
+      itemLists.forEach((list, index) => {
+        list.hidden = index !== category;
+      });
+      visibleItems().forEach((row, index) => {
+        row.classList.toggle("is-active", layer === "items" && index === item);
+      });
+      const data = categoryRows[category]?.dataset;
+      descLabel.textContent = data?.label ?? "";
+      descCount.textContent = `${data?.count ?? "0"} items`;
+      placeCursors();
+    };
+
+    const selectCategory = (next: number): void => {
+      if (categoryRows.length === 0) return;
+      category = (next + categoryRows.length) % categoryRows.length;
+      item = 0;
+      paint();
+    };
+
+    const selectItem = (next: number): void => {
+      const count = visibleItems().length;
+      if (count === 0) return;
+      item = (next + count) % count;
+      paint();
+    };
+
+    const setLayer = (next: "categories" | "items"): void => {
+      layer = next;
+      paint();
+    };
+
+    const openItem = (): void => {
+      const href = visibleItems()[item]?.dataset.href;
+      if (href !== undefined && href !== "") window.open(href, "_blank", "noopener");
+    };
+
+    // Enter on the category layer steps into the items instead of opening.
+    const choose = (): void => {
+      if (layer === "categories") setLayer("items");
+      else openItem();
+    };
+
+    const setOpen = (on: boolean): void => {
+      if (on === !menu.hidden) return;
+      document.documentElement.classList.toggle("equipment-open", on);
+      if (on) {
+        previousFocus = document.activeElement;
+        menu.hidden = false;
+        setLayer("categories");
+        // The scale-in moves the rows, so the cursors are measured again once
+        // the frame settles.
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          frame?.addEventListener("animationend", placeCursors, { once: true });
+        }
+        // The click that opened the menu lands on the body, so the row takes
+        // focus on the next frame.
+        requestAnimationFrame(() => {
+          categoryRows[category]?.focus();
+        });
+        return;
+      }
+      menu.hidden = true;
+      if (previousFocus instanceof HTMLElement) previousFocus.focus();
+    };
+
+    closeButton.addEventListener("click", () => {
+      setOpen(false);
+    });
+
+    // The town's tech sign asks for the menu instead of navigating to /tech.
+    document.addEventListener("equipment-menu", (event) => {
+      setOpen((event as CustomEvent<boolean>).detail);
+    });
+
+    categoryList.addEventListener("scroll", placeCursors);
+    itemsWrap.addEventListener("scroll", placeCursors);
+    window.addEventListener("resize", placeCursors);
+
+    categoryRows.forEach((row, index) => {
+      row.addEventListener("pointerenter", () => {
+        if (layer !== "categories") setLayer("categories");
+        selectCategory(index);
+      });
+      row.addEventListener("click", () => {
+        selectCategory(index);
+        setLayer("items");
+        visibleItems()[item]?.focus();
+      });
+    });
+
+    itemLists.forEach((list) => {
+      list.querySelectorAll(".equip-row").forEach((row, index) => {
+        row.addEventListener("pointerenter", () => {
+          if (layer !== "items") setLayer("items");
+          // Hover is per item list, so only the visible one can be entered.
+          if (list.hidden) return;
+          selectItem(index);
+        });
+        row.addEventListener("click", () => {
+          if (list.hidden) return;
+          selectItem(index);
+          openItem();
+        });
+      });
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (menu.hidden) return;
+      if (event.key === "Escape") {
+        setOpen(false);
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "j") {
+        if (layer === "categories") selectCategory(category + 1);
+        else selectItem(item + 1);
+        event.preventDefault();
+      } else if (event.key === "ArrowUp" || event.key === "k") {
+        if (layer === "categories") selectCategory(category - 1);
+        else selectItem(item - 1);
+        event.preventDefault();
+      } else if (event.key === "ArrowRight" || event.key === "l") {
+        setLayer("items");
+        event.preventDefault();
+      } else if (event.key === "ArrowLeft" || event.key === "h") {
+        setLayer("categories");
+        event.preventDefault();
+      } else if (event.key === "Enter" || event.key === " ") {
+        choose();
+        event.preventDefault();
+      }
+    });
+
+    paint();
+  }
+</script>

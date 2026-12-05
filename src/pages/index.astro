@@ -4,6 +4,7 @@ import Header from "../components/Header.astro";
 import Footer from "../components/Footer.astro";
 import Keyhole from "../components/Keyhole.astro";
 import RecordShop from "../components/RecordShop.astro";
+import EquipmentMenu from "../components/EquipmentMenu.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
 ---
 
@@ -134,6 +135,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
       </div>
     </main>
     <RecordShop />
+    <EquipmentMenu />
     <Footer />
     <script>
       const canvas = document.getElementById("town");
@@ -157,9 +159,13 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
           void (async () => {
             const { mountTown } = await import("../components/town-scene");
             // The music sign is the record shop stall: open it over the town.
+            // The sign stalls open their menus over the town.
             town = mountTown(canvas, {
               onShop: () => {
                 document.dispatchEvent(new CustomEvent("record-shop", { detail: true }));
+              },
+              onEquipment: () => {
+                document.dispatchEvent(new CustomEvent("equipment-menu", { detail: true }));
               },
             });
             loading = false;

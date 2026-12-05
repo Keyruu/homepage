@@ -13,11 +13,12 @@ const LOWRES_WIDTH = 480;
 
 // The three repainted shop signs are the district links: a ray onto the
 // town finds which sign texture was hit and opens that district. The record
-// shop is a stall in this street, so its sign opens an overlay instead.
+// shop and the equipment menu are stalls in this street, so their signs open
+// an overlay instead.
 // This order is also the order the arrow keys walk them in.
-const SIGN_ROUTES: { texture: string; href: string; shop?: boolean }[] = [
-  { texture: "im_100000_c_6000", href: "/music", shop: true },
-  { texture: "im_a0000_c_2f00", href: "/tech" },
+const SIGN_ROUTES: { texture: string; href: string; overlay?: "shop" | "equipment" }[] = [
+  { texture: "im_100000_c_6000", href: "/music", overlay: "shop" },
+  { texture: "im_a0000_c_2f00", href: "/tech", overlay: "equipment" },
   { texture: "im_130000_c_9000", href: "/blog" },
 ];
 
@@ -83,13 +84,13 @@ interface SignVisual {
   box: THREE.Box3;
   glow: number;
   href: string;
-  shop: boolean;
+  overlay?: "shop" | "equipment";
 }
 
 interface SignHit {
   material: THREE.Material;
   href: string;
-  shop: boolean;
+  overlay?: "shop" | "equipment";
 }
 
 const skyVertex = `
@@ -184,12 +185,12 @@ const readCamOverride = (): CamOverride | null => {
 
 export function mountTown(
   canvas: HTMLCanvasElement,
-  options: { onShop?: () => void } = {},
+  options: { onShop?: () => void; onEquipment?: () => void } = {},
 ): {
   start: () => void;
   stop: () => void;
 } | null {
-  const { onShop } = options;
+  const { onShop, onEquipment } = options;
   const host = canvas.parentElement;
   if (host === null) return null;
 
@@ -405,7 +406,7 @@ void main() {
         box: hitBox,
         glow: 0,
         href: route.href,
-        shop: route.shop === true,
+        overlay: route.overlay,
       });
     });
 
@@ -465,7 +466,18 @@ void main() {
       sorted.length > 0 ? sorted[0] : undefined;
     return near === undefined
       ? null
-      : { material: near.visual.material, href: near.visual.href, shop: near.visual.shop };
+      : {
+          material: near.visual.material,
+          href: near.visual.href,
+          overlay: near.visual.overlay,
+        };
+  };
+
+  // A sign with an overlay opens it over the town; anything else navigates.
+  const openSign = (sign: { href: string; overlay?: "shop" | "equipment" }): void => {
+    if (sign.overlay === "shop" && onShop !== undefined) onShop();
+    else if (sign.overlay === "equipment" && onEquipment !== undefined) onEquipment();
+    else window.location.href = sign.href;
   };
 
   const place = (time: number): void => {
@@ -549,14 +561,12 @@ void main() {
 
   canvas.addEventListener("pointerdown", (event) => {
     const hit = pickSign(event.clientX, event.clientY);
-    if (hit === null) return;
-    if (hit.shop && onShop !== undefined) onShop();
-    else window.location.href = hit.href;
+    if (hit !== null) openSign(hit);
   });
 
   // The street is also walkable from the keyboard: the arrows move the glow
-  // from sign to sign and Enter takes the one it is on. The shop owns the
-  // keyboard while it is open, so it claims those keys first.
+  // from sign to sign and Enter takes the one it is on. An open overlay owns
+  // the keyboard, so it claims those keys first.
   const selectSign = (delta: number): void => {
     if (signVisuals.length === 0) return;
     const current = signVisuals.findIndex((entry) => entry.material === highlighted);
@@ -568,7 +578,13 @@ void main() {
   };
 
   document.addEventListener("keydown", (event) => {
-    if (!active || document.documentElement.classList.contains("shop-open")) return;
+    const html = document.documentElement;
+    if (
+      !active ||
+      html.classList.contains("shop-open") ||
+      html.classList.contains("equipment-open")
+    )
+      return;
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
       selectSign(1);
       event.preventDefault();
@@ -583,8 +599,7 @@ void main() {
     const visual = signVisuals.find((entry) => entry.material === highlighted);
     if (visual === undefined) return;
     event.preventDefault();
-    if (visual.shop && onShop !== undefined) onShop();
-    else window.location.href = visual.href;
+    openSign(visual);
   });
 
   document.addEventListener("visibilitychange", () => {
