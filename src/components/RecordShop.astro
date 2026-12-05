@@ -225,6 +225,22 @@ const shopReleases = allReleases.map((release) => ({
     color: #fff6cf;
   }
 
+  /* Selected with the arrows or the pointer: same blue pill as a row. */
+  .shop-close.is-active {
+    color: #ffffff;
+    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    box-shadow:
+      inset 0 1px 0 rgba(220, 233, 255, 0.6),
+      inset 0 0 0 1px #bcd4ff99,
+      0 0 18px #4f7ee655;
+  }
+
+  /* Keyboard focus (Tab) only: a pointer hover selects with the blue pill. */
+  .shop-close:focus-visible {
+    outline: 2px solid #bcd4ff;
+    outline-offset: 2px;
+  }
+
   .shop-main {
     position: relative;
     display: grid;
@@ -315,6 +331,12 @@ const shopReleases = allReleases.map((release) => ({
       inset 0 1px 0 rgba(220, 233, 255, 0.6),
       inset 0 0 0 1px #bcd4ff99,
       0 0 18px #4f7ee655;
+  }
+
+  /* The blue pill is the selection indicator, so the browser's focus ring only
+     doubles it up. */
+  .shop-row:focus {
+    outline: none;
   }
 
   .shop-row-icon {
@@ -503,38 +525,59 @@ const shopReleases = allReleases.map((release) => ({
     hand instanceof HTMLElement &&
     marker instanceof HTMLElement
   ) {
-    const rows = [...list.querySelectorAll(".shop-row")];
+    const rows = [...list.querySelectorAll<HTMLElement>(".shop-row")];
+    // The close button is the last stop, so the arrows can reach it.
+    const stops: HTMLElement[] = [...rows, closeButton];
     const frame = shop.querySelector(".shop-frame");
     let selected = 0;
     let previousFocus: Element | null = null;
 
-    // Both cursors sit on the selected row's geometry: the glove on the
-    // list's left border, the ember on the row's top-right corner.
+    // Both cursors sit on the selected stop's geometry: the glove on the
+    // list's left border, the ember on its top-right corner.
     const placeCursors = (): void => {
-      const row = rows[selected];
-      if (row === undefined) return;
-      const box = row.getBoundingClientRect();
-      const frame = main.getBoundingClientRect();
-      const top = box.top - frame.top;
+      const stop = stops[selected];
+      if (stop === undefined) return;
+      // The close button is not a row, so neither cursor has anything to point
+      // at there.
+      hand.style.visibility = stop === closeButton ? "hidden" : "";
+      marker.style.visibility = stop === closeButton ? "hidden" : "";
+      if (stop === closeButton) return;
+      const box = stop.getBoundingClientRect();
+      const host = main.getBoundingClientRect();
+      const top = box.top - host.top;
       hand.style.top = `${String(top + box.height / 2)}px`;
       marker.style.top = `${String(top - 4)}px`;
-      marker.style.left = `${String(box.right - frame.left - 20)}px`;
+      marker.style.left = `${String(box.right - host.left - 20)}px`;
     };
 
     const select = (next: number): void => {
-      if (rows.length === 0) return;
-      selected = (next + rows.length) % rows.length;
-      rows.forEach((row, i) => row.classList.toggle("is-active", i === selected));
+      if (stops.length === 0) return;
+      selected = (next + stops.length) % stops.length;
+      stops.forEach((stop, i) => stop.classList.toggle("is-active", i === selected));
+      placeCursors();
       const data = rows[selected]?.dataset;
+      // With the close button selected the preview keeps the last record.
       if (data === undefined) return;
       cover.src = data.cover ?? "";
       artists.textContent = data.artists ?? "";
       meta.textContent = data.meta ?? "";
       link.href = data.href === "" || data.href === undefined ? "#" : data.href;
-      placeCursors();
+    };
+
+    // Arrows move the selection and the focus together. The close button is
+    // left out: Esc closes, and the selection stays on the last row.
+    const walk = (delta: number): void => {
+      if (rows.length === 0) return;
+      if (selected >= rows.length) select(delta > 0 ? rows.length - 1 : 0);
+      else select(Math.min(rows.length - 1, Math.max(0, selected + delta)));
+      stops[selected]?.focus();
     };
 
     const openSelected = (): void => {
+      if (selected === rows.length) {
+        setOpen(false);
+        return;
+      }
       const href = rows[selected]?.dataset.href;
       if (href !== undefined && href !== "") window.open(href, "_blank", "noopener");
     };
@@ -545,7 +588,8 @@ const shopReleases = allReleases.map((release) => ({
       if (on) {
         previousFocus = document.activeElement;
         shop.hidden = false;
-        select(selected);
+        selected = 0;
+        select(0);
         // The scale-in moves the rows, so the glove and ember are measured
         // again once the frame settles.
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
@@ -554,13 +598,17 @@ const shopReleases = allReleases.map((release) => ({
         // The click that opened the shop still moves focus to the body, so
         // the row takes it on the next frame.
         requestAnimationFrame(() => {
-          rows[selected]?.focus();
+          rows[0]?.focus();
         });
         return;
       }
       shop.hidden = true;
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
+
+    closeButton.addEventListener("pointerenter", () => {
+      select(rows.length);
+    });
 
     closeButton.addEventListener("click", () => {
       setOpen(false);
@@ -592,10 +640,10 @@ const shopReleases = allReleases.map((release) => ({
       }
       const rowFocused = document.activeElement?.closest(".shop-row") != null;
       if (event.key === "ArrowDown" || event.key === "j") {
-        select(selected + 1);
+        walk(1);
         event.preventDefault();
       } else if (event.key === "ArrowUp" || event.key === "k") {
-        select(selected - 1);
+        walk(-1);
         event.preventDefault();
       } else if (event.key === "Enter" && !rowFocused) {
         openSelected();

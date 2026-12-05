@@ -231,6 +231,22 @@ const groups = categories
     color: #fff6cf;
   }
 
+  /* Selected with the arrows or the pointer: same blue pill as a row. */
+  .equip-close.is-active {
+    color: #ffffff;
+    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    box-shadow:
+      inset 0 1px 0 rgba(220, 233, 255, 0.6),
+      inset 0 0 0 1px #bcd4ff99,
+      0 0 18px #4f7ee655;
+  }
+
+  /* Keyboard focus (Tab) only: a pointer hover selects with the blue pill. */
+  .equip-close:focus-visible {
+    outline: 2px solid #bcd4ff;
+    outline-offset: 2px;
+  }
+
   /* Three layers, left to right: the character, the categories, the items. */
   .equip-main {
     position: relative;
@@ -379,6 +395,10 @@ const groups = categories
       0 0 18px #4f7ee655;
   }
 
+  .equip-row:focus {
+    outline: none;
+  }
+
   .equip-row-icon {
     display: grid;
     place-items: center;
@@ -520,6 +540,7 @@ const groups = categories
     let category = 0;
     let item = 0;
     let layer: "categories" | "items" = "categories";
+    let onClose = false;
     let previousFocus: Element | null = null;
 
     const visibleItems = (): HTMLElement[] => {
@@ -616,10 +637,16 @@ const groups = categories
     // left of it, the ember on its top-right corner.
     const placeCursors = (): void => {
       if (menu.hidden) return;
-      const rows = layer === "categories" ? categoryRows : visibleItems();
-      const row = rows[layer === "categories" ? category : item];
-      if (row === undefined) return;
-      const box = row.getBoundingClientRect();
+      // The close button is not a row, so neither cursor has anything to point
+      // at there.
+      hand.style.visibility = onClose ? "hidden" : "";
+      marker.style.visibility = onClose ? "hidden" : "";
+      if (onClose) return;
+      const stop = (layer === "categories" ? categoryRows : visibleItems())[
+        layer === "categories" ? category : item
+      ];
+      if (stop === undefined) return;
+      const box = stop.getBoundingClientRect();
       const bounds = main.getBoundingClientRect();
       const top = box.top - bounds.top;
       hand.style.top = `${String(top + box.height / 2)}px`;
@@ -632,14 +659,15 @@ const groups = categories
       // A category stays lit while its items are browsed, so the path taken is
       // still visible one layer deeper.
       categoryRows.forEach((row, index) => {
-        row.classList.toggle("is-active", index === category);
+        row.classList.toggle("is-active", !onClose && index === category);
       });
       itemLists.forEach((list, index) => {
         list.hidden = index !== category;
       });
       visibleItems().forEach((row, index) => {
-        row.classList.toggle("is-active", layer === "items" && index === item);
+        row.classList.toggle("is-active", !onClose && layer === "items" && index === item);
       });
+      closeButton.classList.toggle("is-active", onClose);
       const data = categoryRows[category]?.dataset;
       descLabel.textContent = data?.label ?? "";
       descCount.textContent = `${data?.count ?? "0"} items`;
@@ -661,6 +689,7 @@ const groups = categories
 
     const selectCategory = (next: number): void => {
       if (categoryRows.length === 0) return;
+      onClose = false;
       category = (next + categoryRows.length) % categoryRows.length;
       item = 0;
       paint();
@@ -669,13 +698,32 @@ const groups = categories
     const selectItem = (next: number): void => {
       const count = visibleItems().length;
       if (count === 0) return;
+      onClose = false;
       item = (next + count) % count;
       paint();
     };
 
     const setLayer = (next: "categories" | "items"): void => {
+      onClose = false;
       layer = next;
       paint();
+    };
+
+    // The arrows stay on the current layer's rows: Esc closes the menu.
+    const walk = (delta: number): void => {
+      const rows = layer === "categories" ? categoryRows : visibleItems();
+      if (rows.length === 0) return;
+      const current = onClose
+        ? delta > 0
+          ? rows.length
+          : -1
+        : layer === "categories"
+          ? category
+          : item;
+      const next = Math.min(rows.length - 1, Math.max(0, current + delta));
+      if (layer === "categories") selectCategory(next);
+      else selectItem(next);
+      rows[next]?.focus();
     };
 
     const openItem = (): void => {
@@ -685,6 +733,10 @@ const groups = categories
 
     // Enter on the category layer steps into the items instead of opening.
     const choose = (): void => {
+      if (onClose) {
+        setOpen(false);
+        return;
+      }
       if (layer === "categories") setLayer("items");
       else openItem();
     };
@@ -711,6 +763,11 @@ const groups = categories
       menu.hidden = true;
       if (previousFocus instanceof HTMLElement) previousFocus.focus();
     };
+
+    closeButton.addEventListener("pointerenter", () => {
+      onClose = true;
+      paint();
+    });
 
     closeButton.addEventListener("click", () => {
       setOpen(false);
@@ -760,12 +817,10 @@ const groups = categories
         return;
       }
       if (event.key === "ArrowDown" || event.key === "j") {
-        if (layer === "categories") selectCategory(category + 1);
-        else selectItem(item + 1);
+        walk(1);
         event.preventDefault();
       } else if (event.key === "ArrowUp" || event.key === "k") {
-        if (layer === "categories") selectCategory(category - 1);
-        else selectItem(item - 1);
+        walk(-1);
         event.preventDefault();
       } else if (event.key === "ArrowRight" || event.key === "l") {
         setLayer("items");
