@@ -5,6 +5,7 @@ import Footer from "../components/Footer.astro";
 import Keyhole from "../components/Keyhole.astro";
 import RecordShop from "../components/RecordShop.astro";
 import EquipmentMenu from "../components/EquipmentMenu.astro";
+import Letterbox from "../components/Letterbox.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
 ---
 
@@ -136,6 +137,7 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
     </main>
     <RecordShop />
     <EquipmentMenu />
+    <Letterbox />
     <Footer />
     <script>
       const canvas = document.getElementById("town");
@@ -166,6 +168,9 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
               },
               onEquipment: () => {
                 document.dispatchEvent(new CustomEvent("equipment-menu", { detail: true }));
+              },
+              onLetters: () => {
+                document.dispatchEvent(new CustomEvent("letterbox", { detail: true }));
               },
             });
             loading = false;

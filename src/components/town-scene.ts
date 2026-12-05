@@ -11,15 +11,17 @@ const CAM_HEIGHT = CAM_POSITION.y;
 // The whole post pass renders at this width, then gets upscaled as chunky pixels.
 const LOWRES_WIDTH = 480;
 
+type SignOverlay = "shop" | "equipment" | "letters";
+
 // The three repainted shop signs are the district links: a ray onto the
 // town finds which sign texture was hit and opens that district. The record
-// shop and the equipment menu are stalls in this street, so their signs open
-// an overlay instead.
+// shop, the equipment menu and the postbox are stalls in this street, so
+// their signs open an overlay instead.
 // This order is also the order the arrow keys walk them in.
-const SIGN_ROUTES: { texture: string; href: string; overlay?: "shop" | "equipment" }[] = [
+const SIGN_ROUTES: { texture: string; href: string; overlay?: SignOverlay }[] = [
   { texture: "im_100000_c_6000", href: "/music", overlay: "shop" },
   { texture: "im_a0000_c_2f00", href: "/tech", overlay: "equipment" },
-  { texture: "im_130000_c_9000", href: "/blog" },
+  { texture: "im_130000_c_9000", href: "/blog", overlay: "letters" },
 ];
 
 // Soft warm disc that blooms behind a sign while it is hovered.
@@ -84,13 +86,13 @@ interface SignVisual {
   box: THREE.Box3;
   glow: number;
   href: string;
-  overlay?: "shop" | "equipment";
+  overlay?: SignOverlay;
 }
 
 interface SignHit {
   material: THREE.Material;
   href: string;
-  overlay?: "shop" | "equipment";
+  overlay?: SignOverlay;
 }
 
 const skyVertex = `
@@ -185,12 +187,12 @@ const readCamOverride = (): CamOverride | null => {
 
 export function mountTown(
   canvas: HTMLCanvasElement,
-  options: { onShop?: () => void; onEquipment?: () => void } = {},
+  options: { onShop?: () => void; onEquipment?: () => void; onLetters?: () => void } = {},
 ): {
   start: () => void;
   stop: () => void;
 } | null {
-  const { onShop, onEquipment } = options;
+  const { onShop, onEquipment, onLetters } = options;
   const host = canvas.parentElement;
   if (host === null) return null;
 
@@ -474,9 +476,10 @@ void main() {
   };
 
   // A sign with an overlay opens it over the town; anything else navigates.
-  const openSign = (sign: { href: string; overlay?: "shop" | "equipment" }): void => {
+  const openSign = (sign: { href: string; overlay?: SignOverlay }): void => {
     if (sign.overlay === "shop" && onShop !== undefined) onShop();
     else if (sign.overlay === "equipment" && onEquipment !== undefined) onEquipment();
+    else if (sign.overlay === "letters" && onLetters !== undefined) onLetters();
     else window.location.href = sign.href;
   };
 
@@ -582,7 +585,8 @@ void main() {
     if (
       !active ||
       html.classList.contains("shop-open") ||
-      html.classList.contains("equipment-open")
+      html.classList.contains("equipment-open") ||
+      html.classList.contains("mail-open")
     )
       return;
     if (event.key === "ArrowRight" || event.key === "ArrowDown") {
