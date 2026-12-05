@@ -21,6 +21,9 @@ const letters = posts.map((post) => ({
 ---
 
 <section class="mail" id="letterbox" aria-label="Keyruu's letters" hidden>
+  <button class="mail-close" id="mail-close" type="button" aria-label="Leave the letters">
+    ×
+  </button>
   <div class="mail-main" id="mail-main">
     <img class="mail-hand" id="mail-hand" src="/cursors/finger.png" alt="" aria-hidden="true" />
     <div class="mail-scroll">
@@ -328,6 +331,45 @@ const letters = posts.map((post) => ({
     color: rgba(43, 36, 22, 0.5);
   }
 
+  /* Sits in the corner over the flap, not over any text. */
+  .mail-close {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 3;
+    display: grid;
+    place-items: center;
+    width: 2.9rem;
+    height: 2.9rem;
+    padding: 0;
+    border: none;
+    border-radius: 9px;
+    font: inherit;
+    font-size: 1.2rem;
+    line-height: 1;
+    color: #eef4ff;
+    background: linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
+    box-shadow:
+      inset 0 0 0 1px rgba(168, 196, 255, 0.5),
+      0 6px 16px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Same blue pill as the other overlays' close buttons. */
+  .mail-close:hover,
+  .mail-close:focus-visible {
+    color: #ffffff;
+    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
+    box-shadow:
+      inset 0 1px 0 rgba(220, 233, 255, 0.6),
+      inset 0 0 0 1px #bcd4ff99,
+      0 0 18px #4f7ee655;
+  }
+
+  .mail-close:focus-visible {
+    outline: 2px solid #bcd4ff;
+    outline-offset: 2px;
+  }
+
   @media (max-width: 560px) {
     .mail-main {
       padding-left: 1.7rem;
@@ -359,6 +401,7 @@ const letters = posts.map((post) => ({
 
 <script>
   const mail = document.getElementById("letterbox");
+  const closeButton = document.getElementById("mail-close");
   const list = document.getElementById("mail-list");
   const main = document.getElementById("mail-main");
   const hand = document.getElementById("mail-hand");
@@ -367,6 +410,7 @@ const letters = posts.map((post) => ({
 
   if (
     mail instanceof HTMLElement &&
+    closeButton instanceof HTMLButtonElement &&
     list !== null &&
     main instanceof HTMLElement &&
     hand instanceof HTMLElement &&
@@ -476,6 +520,10 @@ const letters = posts.map((post) => ({
       },
       { passive: false },
     );
+
+    closeButton.addEventListener("click", () => {
+      setOpen(false);
+    });
 
     // Without a close button the dimmed town behind the letters does the job.
     mail.addEventListener("click", (event) => {
