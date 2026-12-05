@@ -103,9 +103,10 @@ const letters = posts.map((post) => ({
     list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 0.8rem;
+    gap: 2rem;
     margin: 0;
-    padding: 0;
+    /* Room above the first letter for its sheet to slide out. */
+    padding: 3.4rem 0 0;
     overflow-y: auto;
     animation: mail-in 260ms cubic-bezier(0.2, 0.85, 0.3, 1.1) both;
     /* The bar below is the site's own, so the browser's stays out of the way. */
@@ -128,7 +129,7 @@ const letters = posts.map((post) => ({
   .mail-rail {
     position: relative;
     width: 14px;
-    margin-block: 0.35rem;
+    margin-block: 3.75rem 0.35rem;
     border-radius: 999px;
     background: linear-gradient(180deg, #0a1538, #04091f);
     box-shadow:
@@ -225,6 +226,31 @@ const letters = posts.map((post) => ({
     pointer-events: none;
   }
 
+  .mail-list > li {
+    position: relative;
+  }
+
+  /* The letter inside sits behind the opaque envelope front, so it only shows
+     once it slides out of the top; everything below that line stays hidden. */
+  .mail-list > li::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 1.3rem;
+    right: 1.3rem;
+    height: 4.4rem;
+    border-radius: 3px 3px 0 0;
+    background:
+      /* Ruled paper: faint 1px lines on a wide pitch read as one sheet, where
+         a tight pitch made it look like separate strips. */
+      linear-gradient(180deg, rgba(96, 124, 164, 0.3) 0 1px, transparent 1px) 0 0 / 100% 1.125rem
+        repeat-y,
+      linear-gradient(180deg, #fffdf6, #f7efdd);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+    transition: transform 240ms ease;
+    pointer-events: none;
+  }
+
   .mail-list > li:nth-child(odd) .mail-letter {
     --tilt: -0.5deg;
   }
@@ -240,6 +266,20 @@ const letters = posts.map((post) => ({
       0 0 0 1px #ffd76a99,
       0 0 24px #ffb03a55,
       0 12px 26px rgba(0, 0, 0, 0.5);
+  }
+
+  /* The gold glow is the focus indicator, so the browser's blue ring would
+     only double it up. */
+  .mail-letter:focus {
+    outline: none;
+  }
+
+  /* The letter slides up out of the envelope; the flap stays drawn on top. */
+  .mail-list > li:hover::before,
+  .mail-list > li:has(.mail-letter.is-active)::before {
+    /* No rotation: a tilted 1px gradient rasterises into broken, stepped
+       segments at fractional device pixels. */
+    transform: translateY(-3rem);
   }
 
   .mail-body {
@@ -295,6 +335,7 @@ const letters = posts.map((post) => ({
     .mail,
     .mail-list,
     .mail-letter,
+    .mail-list > li::before,
     .mail-hand {
       animation: none;
       transition: none;
