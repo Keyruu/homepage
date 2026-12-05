@@ -178,9 +178,12 @@ const readCamOverride = (): CamOverride | null => {
   };
 };
 
-export function mountTown(canvas: HTMLCanvasElement): void {
+export function mountTown(canvas: HTMLCanvasElement): {
+  start: () => void;
+  stop: () => void;
+} | null {
   const host = canvas.parentElement;
-  if (host === null) return;
+  if (host === null) return null;
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -481,7 +484,11 @@ void main() {
     raf = requestAnimationFrame(loop);
   };
 
-  const start = (): void => {
+  // The page decides when the town is on screen, so the loop follows an
+  // explicit start/stop instead of running for the whole visit.
+  let active = false;
+
+  const resume = (): void => {
     if (raf !== 0) return;
     if (reduced) {
       drawFrame(0);
@@ -490,10 +497,20 @@ void main() {
     raf = requestAnimationFrame(loop);
   };
 
-  const stop = (): void => {
+  const pause = (): void => {
     if (raf === 0) return;
     cancelAnimationFrame(raf);
     raf = 0;
+  };
+
+  const start = (): void => {
+    active = true;
+    resume();
+  };
+
+  const stop = (): void => {
+    active = false;
+    pause();
   };
 
   canvas.addEventListener("pointermove", (event) => {
@@ -511,8 +528,8 @@ void main() {
   });
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) stop();
-    else start();
+    if (document.hidden) pause();
+    else if (active) resume();
   });
 
   if (import.meta.env.DEV) {
@@ -563,12 +580,14 @@ void main() {
       applySeeThrough(gltf.scene);
       buildSignVisuals(gltf.scene);
       host.classList.add("town-ready");
-      start();
+      if (active) resume();
     },
     undefined,
     () => {
       host.classList.add("town-failed");
-      start();
+      if (active) resume();
     },
   );
+
+  return { start, stop };
 }

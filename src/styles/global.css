@@ -96,19 +96,30 @@ html {
   scroll-padding-top: 80px; /* height of your fixed header */
 }
 
-/* Traverse Town cursors: pointing finger for the arrow, Kingdom Key for links. */
-html,
-button,
-[role="button"],
-summary,
-label {
+/* Game modes (the town, the shop) take over the viewport. */
+html.game-mode header,
+html.game-mode footer {
+  display: none;
+}
+
+html.game-mode body {
+  overflow: hidden;
+}
+
+/* Traverse Town cursors, only while a game mode is up. The rest of the site
+   and the flat pages keep the system cursor. */
+html.game-mode,
+html.game-mode button,
+html.game-mode [role="button"],
+html.game-mode summary,
+html.game-mode label {
   cursor:
     url("/cursors/finger.png") 2 2,
     auto;
 }
 
-a,
-a:hover {
+html.game-mode a,
+html.game-mode a:hover {
   cursor:
     url("/cursors/finger.png") 2 2,
     pointer;

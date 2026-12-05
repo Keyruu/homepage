@@ -1,0 +1,151 @@
+---
+interface Props {
+  id: string;
+  label: string;
+}
+
+const { id, label } = Astro.props;
+---
+
+<button class="keyhole" id={id} type="button" aria-pressed="false" aria-label={label}>
+  <svg class="keyhole-icon" viewBox="0 0 60 70" aria-hidden="true" focusable="false">
+    <defs>
+      <radialGradient id="keyhole-core" gradientUnits="userSpaceOnUse" cx="30" cy="28" r="40">
+        <stop offset="0" stop-color="#ffffff"></stop>
+        <stop offset="0.35" stop-color="#fff7c0"></stop>
+        <stop offset="0.6" stop-color="#ffdf3d"></stop>
+        <stop offset="0.85" stop-color="#ffab00"></stop>
+        <stop offset="1" stop-color="#ff8a00"></stop>
+      </radialGradient>
+    </defs>
+    <g class="keyhole-aura-far" transform="translate(30 33) scale(1.45) translate(-30 -33)">
+      <circle cx="30" cy="24" r="15"></circle>
+      <path d="M20.75 35h18.5l2.75 29h-24z"></path>
+    </g>
+    <g class="keyhole-aura" transform="translate(30 33) scale(1.16) translate(-30 -33)">
+      <circle cx="30" cy="24" r="15"></circle>
+      <path d="M20.75 35h18.5l2.75 29h-24z"></path>
+    </g>
+    <g fill="url(#keyhole-core)">
+      <circle cx="30" cy="24" r="15"></circle>
+      <path d="M20.75 35h18.5l2.75 29h-24z"></path>
+    </g>
+  </svg>
+  <span class="keyhole-label">{label}</span>
+</button>
+
+<style>
+  .keyhole {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem;
+    background: none;
+    border: none;
+    color: #ffd47a;
+  }
+
+  /* The keyblade only points at the keyhole outside the game modes; the town
+     and the shop keep their own glove cursor. */
+  :global(html:not(.game-mode)) .keyhole {
+    cursor:
+      url("/cursors/keyblade.cur") 3 9,
+      pointer;
+  }
+
+  .keyhole-icon {
+    width: clamp(2.9rem, 6.5vw, 3.8rem);
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(0 0 9px rgba(255, 150, 20, 0.9))
+      drop-shadow(0 0 26px rgba(255, 80, 0, 0.45));
+    transition:
+      transform 0.2s ease,
+      filter 0.25s ease;
+    animation: keyhole-pulse 3.4s ease-in-out infinite;
+  }
+
+  /* The game's keyhole is a white-hot core wrapped in a burning orange halo. */
+  .keyhole-aura {
+    fill: #ff6a00;
+    opacity: 0.95;
+    filter: blur(3px);
+  }
+
+  .keyhole-aura-far {
+    fill: #c22a00;
+    opacity: 0.55;
+    filter: blur(9px);
+  }
+
+  .keyhole:hover .keyhole-icon,
+  .keyhole:focus-visible .keyhole-icon {
+    transform: scale(1.1);
+    filter: drop-shadow(0 0 12px rgba(255, 190, 40, 1)) drop-shadow(0 0 30px rgba(255, 90, 0, 0.6));
+  }
+
+  .keyhole:focus-visible {
+    outline: 2px solid #ffd47a;
+    outline-offset: 4px;
+    border-radius: 8px;
+  }
+
+  .keyhole-label {
+    font-family: "MapleMonoNormalNL", monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: rgba(255, 226, 160, 0.55);
+    transition: color 0.25s ease;
+  }
+
+  .keyhole:hover .keyhole-label {
+    color: #ffe9a3;
+  }
+
+  /* Inside a game mode the keyhole is the only way out, so it gets a proper plate. */
+  :global(html.game-mode) .keyhole {
+    position: fixed;
+    top: 0.85rem;
+    right: 0.85rem;
+    padding: 0.45rem 0.7rem;
+    border-radius: 12px;
+    background: linear-gradient(180deg, #332647ee, #1a1428ee);
+    border: 2px solid #c89a52;
+    box-shadow:
+      inset 0 0 0 2px #8a6a38,
+      0 0 26px rgba(255, 170, 60, 0.28);
+  }
+
+  :global(html.game-mode) .keyhole-icon {
+    width: 1.75rem;
+  }
+
+  :global(html.game-mode) .keyhole-label {
+    display: none;
+  }
+
+  @keyframes keyhole-pulse {
+    0%,
+    100% {
+      opacity: 0.88;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .keyhole-icon {
+      animation: none;
+      transition: none;
+    }
+
+    .keyhole:hover .keyhole-icon {
+      transform: none;
+    }
+  }
+</style>

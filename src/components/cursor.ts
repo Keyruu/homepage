@@ -59,6 +59,8 @@ export function mountCursor(): void {
   // Touch-primary devices keep their own cursor behaviour.
   if (window.matchMedia("(pointer: coarse)").matches) return;
 
+  const inGame = (): boolean => document.documentElement.classList.contains("game-mode");
+
   const root = buildCursor();
   const images = root.querySelectorAll("img");
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -95,6 +97,10 @@ export function mountCursor(): void {
 
   document.addEventListener("pointermove", (event) => {
     if (event.pointerType !== "mouse") return;
+    if (!inGame()) {
+      hide();
+      return;
+    }
     x = event.clientX;
     y = event.clientY;
     show();
@@ -102,7 +108,7 @@ export function mountCursor(): void {
   });
 
   document.addEventListener("pointerdown", (event) => {
-    if (!reduced) spawnBurst(event.clientX, event.clientY);
+    if (inGame() && !reduced) spawnBurst(event.clientX, event.clientY);
     if (event.pointerType !== "mouse") return;
     pressed = true;
     root.classList.add("is-pressed");
@@ -119,8 +125,15 @@ export function mountCursor(): void {
   document.addEventListener("pointerleave", hide);
   window.addEventListener("blur", hide);
 
+  // The homepage fires this when the 3D town turns on or off: the glove only
+  // replaces the native cursor while the town is on screen.
+  document.addEventListener("game-mode", () => {
+    document.documentElement.classList.toggle("has-site-cursor", inGame());
+    if (!inGame()) hide();
+  });
+
   void ready.then(() => {
-    document.documentElement.classList.add("has-site-cursor");
+    if (inGame()) document.documentElement.classList.add("has-site-cursor");
     root.classList.add("is-ready");
   });
 }
