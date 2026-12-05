@@ -279,7 +279,6 @@ const groups = categories
     height: auto;
     max-height: 100%;
     image-rendering: pixelated;
-    filter: drop-shadow(0 0 14px rgba(79, 126, 230, 0.5));
   }
 
   .equip-list {
@@ -392,6 +391,11 @@ const groups = categories
     height: 20px;
     border-radius: 4px;
     object-fit: contain;
+  }
+
+  /* Near-black logos are invisible on the dark pill without a rim. */
+  .equip-row-icon img.is-dark {
+    filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9));
   }
 
   .equip-row-name {
@@ -523,6 +527,40 @@ const groups = categories
       return list === undefined ? [] : [...list.querySelectorAll(".equip-row")];
     };
 
+    // Icons that are near-black (logos drawn in the page's own text colour)
+    // would vanish on the dark panels, so they get a light halo.
+    const DARK_LIMIT = 90;
+    const darkIcons = new Map<string, boolean>();
+    const isDarkIcon = (icon: HTMLImageElement): boolean => {
+      const known = darkIcons.get(icon.src);
+      if (known !== undefined) return known;
+      const probe = document.createElement("canvas");
+      probe.width = 16;
+      probe.height = 16;
+      const ctx = probe.getContext("2d");
+      if (ctx === null) return false;
+      let dark = false;
+      try {
+        ctx.drawImage(icon, 0, 0, 16, 16);
+        const pixels = ctx.getImageData(0, 0, 16, 16).data;
+        let sum = 0;
+        let weight = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          const alpha = (pixels[i + 3] ?? 0) / 255;
+          if (alpha < 0.2) continue;
+          const [r, g, b] = [pixels[i] ?? 0, pixels[i + 1] ?? 0, pixels[i + 2] ?? 0];
+          sum += (0.2126 * r + 0.7152 * g + 0.0722 * b) * alpha;
+          weight += alpha;
+        }
+        dark = weight > 0 && sum / weight < DARK_LIMIT;
+      } catch {
+        // A canvas that cannot be read simply gets no halo.
+        dark = false;
+      }
+      darkIcons.set(icon.src, dark);
+      return dark;
+    };
+
     // The left slot is pixel art made from the category's own icons: drawn
     // small, then blown up by CSS so the pixels stay hard-edged.
     // shortcut: 6 icons fill the 48x72 canvas; enlarge it if a category grows.
@@ -608,6 +646,18 @@ const groups = categories
       drawArt();
       placeCursors();
     };
+
+    // Row icons get the same treatment as the pixel art, once they have loaded.
+    itemLists.forEach((list) => {
+      list.querySelectorAll(".equip-row-icon img").forEach((icon) => {
+        if (!(icon instanceof HTMLImageElement)) return;
+        const mark = (): void => {
+          icon.classList.toggle("is-dark", isDarkIcon(icon));
+        };
+        if (icon.complete) mark();
+        else icon.addEventListener("load", mark, { once: true });
+      });
+    });
 
     const selectCategory = (next: number): void => {
       if (categoryRows.length === 0) return;
