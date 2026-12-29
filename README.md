@@ -1,68 +1,67 @@
-# Astro Starter Kit: Blog
+# keyruu.de
+
+My personal homepage: blog, music, projects, the tech I use, and a small 3D town hiding behind a keyhole. Built with [Astro](https://astro.build) and live at [keyruu.de](https://keyruu.de).
+
+## Traverse Town
+
+Turn the key on the front page and you end up in a low-res night street inspired by Kingdom Hearts. Its three signs open the site's content:
+
+| Sign  | Opens                                                       |
+| :---- | :---------------------------------------------------------- |
+| Music | A record shop. Click a song to hear a clip of it.           |
+| Tech  | An equipment menu with the languages, tools and gear I use. |
+| Blog  | A postbox full of letters, one per post.                    |
+
+It works with a mouse, with touch (swipe between the signs when the phone is upright) and with the keyboard: arrow keys to choose, Enter to open, Escape to leave. three.js and the town model only load once you enter, and everything in there also has a normal page.
+
+Most of the code is in `src/components`:
+
+- `town-scene.ts`: the three.js scene, camera and signs
+- `town-music.ts`: the music, muffled in the street and clear inside the shop
+- `overlay.ts` and `game-ui.ts`: what the three stalls share, including the back button
+- `RecordShop.astro`, `EquipmentMenu.astro` and `Letterbox.astro`: the stalls
+
+## Development
+
+You need Node 24 and pnpm 11, or Nix: `nix develop` gives you both.
 
 ```sh
-pnpm create astro@latest -- --template blog
+pnpm install
+pnpm dev
 ```
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/withastro/astro/tree/latest/examples/blog)
-[![Open with CodeSandbox](https://assets.codesandbox.io/github/button-edit-lime.svg)](https://codesandbox.io/p/sandbox/github/withastro/astro/tree/latest/examples/blog)
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/withastro/astro?devcontainer_path=.devcontainer/blog/devcontainer.json)
+| Command        | What it does                                |
+| :------------- | :------------------------------------------ |
+| `pnpm dev`     | Dev server at `localhost:4321`              |
+| `pnpm build`   | Production build in `dist/`                 |
+| `pnpm preview` | Serves that build locally                   |
+| `pnpm check`   | Formatting, lint and types                  |
+| `pnpm format`  | Formats `src/` with Prettier                |
+| `nix build`    | Checks and builds the site as a Nix package |
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+## Adding content
 
-![blog](https://github.com/withastro/astro/assets/2244813/ff10799f-a816-4703-b967-c78997e8323d)
+Everything lives in `src/content` as Markdown. The fields are defined in `src/content.config.ts`.
 
-Features:
+- **Blog post:** a file in `blog/`. It stays unpublished until it has a `pubDate`, or while `draft: true` is set. Preview images are generated during the build.
+- **Release:** a file in `music/` and its cover in `public/covers/`.
+- **Song clip:** an `.mp3` or `.m4a` in `public/audio/`, named after the release's file. `cursed.md` plays `cursed.mp3`. The tracks of an EP are numbered: `out-of-step-1.mp3`, `out-of-step-2.mp3` and so on.
+- **Project:** a file in `projects/` with its GitHub `url` and an `order`. `nix run .#update-projects` fills in the rest from GitHub.
+- **Tech:** a file in `tech/`. The categories are in `src/tech-categories.ts`.
 
-- ✅ Minimal styling (make it your own!)
-- ✅ 100/100 Lighthouse performance
-- ✅ SEO-friendly with canonical URLs and OpenGraph data
-- ✅ Sitemap support
-- ✅ RSS Feed support
-- ✅ Markdown & MDX support
+## Updating dependencies
 
-## 🚀 Project Structure
+After any change to `pnpm-lock.yaml`, the `hash` in `nix/package.nix` has to change too. Replace it with an empty string, run `nix build`, and copy the hash from the error message.
 
-Inside of your Astro project, you'll see the following folders and files:
+pnpm only installs packages that are at least 7 days old (`minimumReleaseAge` in `pnpm-workspace.yaml`).
 
-```text
-├── public/
-├── src/
-│   ├── components/
-│   ├── content/
-│   ├── layouts/
-│   └── pages/
-├── astro.config.mjs
-├── README.md
-├── package.json
-└── tsconfig.json
-```
+## Credits
 
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
+- The base styles come from [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+- Traverse Town and Kingdom Hearts belong to Square Enix and Disney. This is a fan tribute and not affiliated with either.
 
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
+## License
 
-The `src/content/` directory contains "collections" of related Markdown and MDX documents. Use `getCollection()` to retrieve posts from `src/content/blog/`, and type-check your frontmatter using an optional schema. See [Astro's Content Collections docs](https://docs.astro.build/en/guides/content-collections/) to learn more.
+Copyright © Lucas (Keyruu). Licensed under the [EUPL-1.2](LICENSE).
 
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                | Action                                           |
-| :--------------------- | :----------------------------------------------- |
-| `pnpm install`         | Installs dependencies                            |
-| `pnpm dev`             | Starts local dev server at `localhost:4321`      |
-| `pnpm build`           | Build your production site to `./dist/`          |
-| `pnpm preview`         | Preview your build locally, before deploying     |
-| `pnpm astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `pnpm astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Check out [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
-
-## Credit
-
-This theme is based off of the lovely [Bear Blog](https://github.com/HermanMartinus/bearblog/).
+This covers the code and my own texts. It does not cover the music in `public/audio`, the covers, the fonts, the logos in `public/icons` or the Traverse Town model, which belong to their owners.
