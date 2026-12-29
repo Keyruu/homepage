@@ -60,17 +60,17 @@ const oldReleases = allReleases.filter((r) => r.data.releaseDate.getFullYear() <
       <div class="music-content">
         <h1 class="page-title">my music</h1>
         <div class="releases">
-          {newReleases.map((release) => <ReleaseCard release={release} />)}
-          {
-            oldReleases.length > 0 && (
-              <>
-                <div class="separator">old stuff</div>
-                {oldReleases.map((release) => (
-                  <ReleaseCard release={release} />
-                ))}
-              </>
-            )
-          }
+          {newReleases.map((release) => (
+            <ReleaseCard release={release} />
+          ))}
+          {oldReleases.length > 0 && (
+            <>
+              <div class="separator">old stuff</div>
+              {oldReleases.map((release) => (
+                <ReleaseCard release={release} />
+              ))}
+            </>
+          )}
         </div>
       </div>
     </main>

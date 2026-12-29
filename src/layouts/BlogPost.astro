@@ -201,13 +201,11 @@ const { post, headings, readingTime } = Astro.props;
           <div class="title">
             <div class="date">
               {post.pubDate && <FormattedDate date={post.pubDate} />} • {readingTime}
-              {
-                post.updatedDate && (
-                  <div class="last-updated-on">
-                    Last updated on <FormattedDate date={post.updatedDate} />
-                  </div>
-                )
-              }
+              {post.updatedDate && (
+                <div class="last-updated-on">
+                  Last updated on <FormattedDate date={post.updatedDate} />
+                </div>
+              )}
             </div>
             <h1 id="title">{post.title}</h1>
             <hr />
@@ -231,11 +229,13 @@ const { post, headings, readingTime } = Astro.props;
           data-lang="en"
           data-loading="lazy"
           crossorigin="anonymous"
-          async></script>
+          async
+        ></script>
       </section>
     </main>
     <Footer />
-  </body><script>
+  </body>
+  <script>
     // thanks a lot to Kevin Drum mostly copied from his blog post here: https://kld.dev/toc-animation/
     const linkStarts = new WeakMap<HTMLAnchorElement, number>();
     const linkEnds = new WeakMap<HTMLAnchorElement, number>();

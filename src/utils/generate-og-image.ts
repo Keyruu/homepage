@@ -98,6 +98,8 @@ async function generateOgImage(post: OgPost) {
             type: "div",
             props: {
               style: {
+                // Positioned like the gradients before it, so it paints on top of them.
+                position: "relative",
                 display: "flex",
                 flexDirection: "column",
                 alignItems: "center",

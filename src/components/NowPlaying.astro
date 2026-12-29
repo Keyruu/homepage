@@ -44,8 +44,12 @@ const { scrobblerUrl, apiUrl } = Astro.props;
         </span>
         <span class="now-playing-status">loading...</span>
       </span>
-      <p class="now-playing-track"><span class="skeleton skeleton-title"></span></p>
-      <p class="now-playing-artist"><span class="skeleton skeleton-artist"></span></p>
+      <p class="now-playing-track">
+        <span class="skeleton skeleton-title"></span>
+      </p>
+      <p class="now-playing-artist">
+        <span class="skeleton skeleton-artist"></span>
+      </p>
     </div>
     <a class="now-playing-link" href={scrobblerUrl} target="_blank" rel="noopener noreferrer">
       view scrobbler

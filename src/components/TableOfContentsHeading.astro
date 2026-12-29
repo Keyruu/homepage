@@ -9,19 +9,15 @@ const { heading } = Astro.props;
 ---
 
 <li>
-  <a href={`#${heading.slug}`}>
-    {heading.text}
-  </a>
-  {
-    heading.subheadings.length > 0 && (
-      <ul>
-        {/* eslint-disable-next-line functional/prefer-immutable-types */}
-        {heading.subheadings.map((subheading: Toc) => (
-          <Astro.self heading={subheading} />
-        ))}
-      </ul>
-    )
-  }
+  <a href={`#${heading.slug}`}>{heading.text}</a>
+  {heading.subheadings.length > 0 && (
+    <ul>
+      {/* eslint-disable-next-line functional/prefer-immutable-types */}
+      {heading.subheadings.map((subheading: Toc) => (
+        <Astro.self heading={subheading} />
+      ))}
+    </ul>
+  )}
 </li>
 
 <style>

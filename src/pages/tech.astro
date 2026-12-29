@@ -83,41 +83,41 @@ const projects = (await getCollection("projects")).toSorted((a, b) => a.data.ord
     <main>
       <h1 class="section-title">projects</h1>
       <div class="projects-grid">
-        {projects.map((project) => <ProjectCard project={project} />)}
+        {projects.map((project) => (
+          <ProjectCard project={project} />
+        ))}
       </div>
       <h1 class="section-title">tech</h1>
-      {
-        TECH_CATEGORIES.map((cat) => {
-          const items = tech.filter((t) => t.data.category === cat.key);
-          return (
-            items.length > 0 && (
-              <div class="tech-category">
-                <p class="category-label">{cat.label}</p>
-                <div class="tech-items">
-                  {items.map((t) =>
-                    t.data.url ? (
-                      <a
-                        class="tech-item"
-                        href={t.data.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        {t.data.icon && <Image src={t.data.icon} alt="" width={18} height={18} />}
-                        {t.data.name}
-                      </a>
-                    ) : (
-                      <span class="tech-item">
-                        {t.data.icon && <Image src={t.data.icon} alt="" width={18} height={18} />}
-                        {t.data.name}
-                      </span>
-                    ),
-                  )}
-                </div>
+      {TECH_CATEGORIES.map((cat) => {
+        const items = tech.filter((t) => t.data.category === cat.key);
+        return (
+          items.length > 0 && (
+            <div class="tech-category">
+              <p class="category-label">{cat.label}</p>
+              <div class="tech-items">
+                {items.map((t) =>
+                  t.data.url ? (
+                    <a
+                      class="tech-item"
+                      href={t.data.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t.data.icon && <Image src={t.data.icon} alt="" width={18} height={18} />}
+                      {t.data.name}
+                    </a>
+                  ) : (
+                    <span class="tech-item">
+                      {t.data.icon && <Image src={t.data.icon} alt="" width={18} height={18} />}
+                      {t.data.name}
+                    </span>
+                  ),
+                )}
               </div>
-            )
-          );
-        })
-      }
+            </div>
+          )
+        );
+      })}
     </main>
     <Footer />
   </body>

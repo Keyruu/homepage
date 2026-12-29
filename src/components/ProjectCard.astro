@@ -19,32 +19,28 @@ const projectTech = (project.data.topics ?? [])
   <div class="project-header">
     <h3 class="project-name">{project.data.name}</h3>
     <div class="project-stats">
-      {
-        project.data.stars && (
-          <span class="stat">
-            <svg viewBox="0 0 24 24">
-              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-            </svg>
-            {project.data.stars}
-          </span>
-        )
-      }
+      {project.data.stars && (
+        <span class="stat">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
+          </svg>
+          {project.data.stars}
+        </span>
+      )}
       {project.data.language && <span class="stat">{project.data.language}</span>}
     </div>
   </div>
   <p class="project-description">{project.data.description}</p>
   <div class="project-tech">
-    {
-      projectTech.map(
-        (t) =>
-          t?.data.icon && (
-            <span class="tech-badge">
-              <Image src={t.data.icon} alt="" width={14} height={14} />
-              {t.data.name}
-            </span>
-          ),
-      )
-    }
+    {projectTech.map(
+      (t) =>
+        t?.data.icon && (
+          <span class="tech-badge">
+            <Image src={t.data.icon} alt="" width={14} height={14} />
+            {t.data.name}
+          </span>
+        ),
+    )}
   </div>
 </a>
 

@@ -12,23 +12,21 @@ const { posts } = Astro.props;
 ---
 
 <ul>
-  {
-    posts.map((post) => (
-      <li>
-        <a href={`/blog/${post.id}/`}>
-          <h4 class="title">{post.data.title}</h4>
-        </a>
-        <p class="date">
-          <FormattedDate date={post.data.pubDate} /> •{" "}
-          {post.data.tags.map((tag) => (
-            <a class="tag" href={`/blog/tag/${tag}`}>
-              #{tag}{" "}
-            </a>
-          ))}
-        </p>
-      </li>
-    ))
-  }
+  {posts.map((post) => (
+    <li>
+      <a href={`/blog/${post.id}/`}>
+        <h4 class="title">{post.data.title}</h4>
+      </a>
+      <p class="date">
+        <FormattedDate date={post.data.pubDate} /> •{" "}
+        {post.data.tags.map((tag) => (
+          <a class="tag" href={`/blog/tag/${tag}`}>
+            #{tag}{" "}
+          </a>
+        ))}
+      </p>
+    </li>
+  ))}
 </ul>
 
 <style>

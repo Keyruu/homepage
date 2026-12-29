@@ -48,47 +48,43 @@ const groups = TECH_CATEGORIES.map((category) => ({
       </div>
 
       <ul class="equip-list equip-categories" id="equip-categories" aria-label="Categories">
-        {
-          groups.map((group) => (
-            <li>
-              <button
-                class="equip-row equip-row--category"
-                type="button"
-                data-label={group.label}
-                data-count={group.items.length}
-                data-icons={JSON.stringify(
-                  group.items.map((item) => item.data.icon).filter((icon) => icon !== undefined),
-                )}
-              >
-                <span class="equip-row-name">{group.label}</span>
-                <span class="equip-row-count">{group.items.length}</span>
-              </button>
-            </li>
-          ))
-        }
+        {groups.map((group) => (
+          <li>
+            <button
+              class="equip-row equip-row--category"
+              type="button"
+              data-label={group.label}
+              data-count={group.items.length}
+              data-icons={JSON.stringify(
+                group.items.map((item) => item.data.icon).filter((icon) => icon !== undefined),
+              )}
+            >
+              <span class="equip-row-name">{group.label}</span>
+              <span class="equip-row-count">{group.items.length}</span>
+            </button>
+          </li>
+        ))}
       </ul>
 
       <div class="equip-items" id="equip-items" aria-label="Items">
-        {
-          groups.map((group, groupIndex) => (
-            <ul class="equip-list" data-category={group.key} hidden={groupIndex > 0}>
-              {group.items.map((item) => (
-                <li>
-                  <button
-                    class="equip-row equip-row--item"
-                    type="button"
-                    data-href={item.data.url ?? ""}
-                  >
-                    <span class="equip-row-icon">
-                      {item.data.icon && <img src={item.data.icon} alt="" width="20" height="20" />}
-                    </span>
-                    <span class="equip-row-name">{item.data.name}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ))
-        }
+        {groups.map((group, groupIndex) => (
+          <ul class="equip-list" data-category={group.key} hidden={groupIndex > 0}>
+            {group.items.map((item) => (
+              <li>
+                <button
+                  class="equip-row equip-row--item"
+                  type="button"
+                  data-href={item.data.url ?? ""}
+                >
+                  <span class="equip-row-icon">
+                    {item.data.icon && <img src={item.data.icon} alt="" width="20" height="20" />}
+                  </span>
+                  <span class="equip-row-name">{item.data.name}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ))}
       </div>
     </div>
 

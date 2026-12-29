@@ -37,7 +37,9 @@ function buildToc(headings: Heading[]) {
         slug: "title",
       }}
     />
-    {toc.map((heading) => <TableOfContentsHeading heading={heading} />)}
+    {toc.map((heading) => (
+      <TableOfContentsHeading heading={heading} />
+    ))}
   </ul>
   <svg class="toc-progress" xmlns="http://www.w3.org/2000/svg">
     <path
@@ -48,8 +50,13 @@ function buildToc(headings: Heading[]) {
       stroke-width="3"
       stroke-dashoffset="1"
       stroke-linejoin="round"
-      marker-end="url(#arrowhead)"></path>
-    <polygon class="toc-arrowhead" fill="currentColor" points="0,0 10,5 0,10" style="display: none;"
+      marker-end="url(#arrowhead)"
+    ></path>
+    <polygon
+      class="toc-arrowhead"
+      fill="currentColor"
+      points="0,0 10,5 0,10"
+      style="display: none;"
     ></polygon>
   </svg>
 </nav>

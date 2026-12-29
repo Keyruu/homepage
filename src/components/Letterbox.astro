@@ -35,19 +35,17 @@ const letters = posts.map((post) => ({
     />
     <div class="mail-scroll">
       <ul class="mail-list" id="mail-list">
-        {
-          letters.map((letter) => (
-            <li>
-              <a class="mail-letter" href={letter.href}>
-                <span class="mail-body">
-                  <span class="mail-subject">{letter.title}</span>
-                  <span class="mail-desc">{letter.description}</span>
-                </span>
-                <span class="mail-date">{letter.date}</span>
-              </a>
-            </li>
-          ))
-        }
+        {letters.map((letter) => (
+          <li>
+            <a class="mail-letter" href={letter.href}>
+              <span class="mail-body">
+                <span class="mail-subject">{letter.title}</span>
+                <span class="mail-desc">{letter.description}</span>
+              </span>
+              <span class="mail-date">{letter.date}</span>
+            </a>
+          </li>
+        ))}
       </ul>
       <div class="mail-rail" id="mail-rail" aria-hidden="true">
         <span class="mail-thumb" id="mail-thumb"></span>

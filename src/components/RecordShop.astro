@@ -44,35 +44,33 @@ const shopReleases = (await getReleases()).map((release) => ({
       />
       <span class="shop-marker kh-ember" id="shop-marker" aria-hidden="true"></span>
       <ul class="shop-list" id="shop-list">
-        {
-          shopReleases.map((release, index) => (
-            <li>
-              <button
-                class="shop-row"
-                type="button"
-                data-index={index}
-                data-cover={release.cover}
-                data-artists={release.artists}
-                data-meta={release.meta}
-                data-href={release.href}
-              >
-                <img class="shop-row-icon" src={release.cover} alt="" width="20" height="20" />
-                <span class="shop-row-name">{release.title}</span>
-                <span class="shop-row-price">{release.year}</span>
-              </button>
-              {release.tracks.length > 1 && (
-                <ol class="shop-tracks">
-                  {release.tracks.map((track, trackIndex) => (
-                    <li class="shop-track">
-                      <span>{track}</span>
-                      <span class="shop-track-number">{trackIndex + 1}</span>
-                    </li>
-                  ))}
-                </ol>
-              )}
-            </li>
-          ))
-        }
+        {shopReleases.map((release, index) => (
+          <li>
+            <button
+              class="shop-row"
+              type="button"
+              data-index={index}
+              data-cover={release.cover}
+              data-artists={release.artists}
+              data-meta={release.meta}
+              data-href={release.href}
+            >
+              <img class="shop-row-icon" src={release.cover} alt="" width="20" height="20" />
+              <span class="shop-row-name">{release.title}</span>
+              <span class="shop-row-price">{release.year}</span>
+            </button>
+            {release.tracks.length > 1 && (
+              <ol class="shop-tracks">
+                {release.tracks.map((track, trackIndex) => (
+                  <li class="shop-track">
+                    <span>{track}</span>
+                    <span class="shop-track-number">{trackIndex + 1}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </li>
+        ))}
       </ul>
 
       <div class="shop-preview kh-panel">
@@ -89,8 +87,10 @@ const shopReleases = (await getReleases()).map((release) => ({
           id="shop-desc-link"
           href={shopReleases[0]?.href}
           target="_blank"
-          rel="noopener noreferrer">Listen</a
+          rel="noopener noreferrer"
         >
+          Listen
+        </a>
       </div>
       <div class="shop-munny kh-panel">
         <span class="shop-munny-label">Releases</span>
