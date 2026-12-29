@@ -17,12 +17,27 @@ const WIDE_ASPECT = 1.85;
 const NARROW_ASPECT = 1.2;
 
 // The post pass renders this many pixels whatever the screen's shape, then gets
-// upscaled in whole steps, so a phone shows the same chunky pixels as a desktop.
-const LOWRES_PIXELS = 480 * 270;
+// upscaled in whole steps. Raise it for finer pixels on big screens.
+const LOWRES_PIXELS = 640 * 360;
 const MIN_PIXEL_SIZE = 2;
+// The narrow camera stands right in front of a sign, so it takes bigger pixels
+// and fewer colours to look as retro as the whole street does.
+const NARROW_PIXEL_SIZE = 3;
+const COLOR_LEVELS = 32;
+const NARROW_COLOR_LEVELS = 22;
+
+// The glow blurs a fixed number of pixels, tuned for a picture this big; finer
+// pictures step wider so the glow keeps its size on screen.
+const GLOW_PIXELS = 480 * 270;
 
 // Farther than this and a press is a drag, not a tap on a sign.
 const TAP_SLOP = 10;
+
+const SKY_CLEAR = 0x0a1030;
+
+// The glow breathes slowly around this, so the lit sign draws the eye.
+const GLOW_STRENGTH = 0.8;
+const GLOW_SWING = 0.14;
 
 // The three repainted shop signs are the district links: each opens its stall
 // over the town. They run left to right along the street, which is also the
@@ -59,33 +74,8 @@ const SIGN_ROUTES: SignRoute[] = [
 const LAST_STOP = SIGN_ROUTES.length - 1;
 const START_STOP = SIGN_ROUTES.findIndex((route) => route.overlay === "equipment");
 
-// Soft warm disc that blooms behind a sign while it is hovered.
-const haloTexture = (): THREE.Texture => {
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  if (ctx !== null) {
-    const gradient = ctx.createRadialGradient(32, 32, 2, 32, 32, 32);
-    gradient.addColorStop(0, "rgba(255, 236, 186, 0.9)");
-    gradient.addColorStop(0.5, "rgba(255, 186, 92, 0.4)");
-    gradient.addColorStop(1, "rgba(255, 150, 60, 0)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, 64, 64);
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-};
-
 // Lamp posts stand in front of the shop signs. Near the camera they dither
 // away so the sign stays readable and clickable; distant ones stay solid.
-// Per-sign nudge for the hover bloom, in world units: the music sign sits
-// behind a lamp so its glow reads better pushed forward and to the right.
-const SIGN_HALO_OFFSET: Partial<Record<string, [number, number, number]>> = {
-  im_100000_c_6000: [-0.7, -0.1, -0.8],
-};
-
 const SEE_THROUGH: string[] = ["im_b0000_c_3e00", "im_20000_c_3c00", "im_a0000_c_3200"];
 
 const DITHER_FUNCS = `
@@ -126,7 +116,8 @@ const makeSeeThrough = (material: THREE.Material): void => {
 
 interface SignVisual {
   material: THREE.MeshStandardMaterial;
-  halo: THREE.Sprite;
+  /** The sign's silhouette in the glow scene, as bright as its glow. */
+  mask: THREE.ShaderMaterial;
   box: THREE.Box3;
   glow: number;
   route: SignRoute;
@@ -189,9 +180,61 @@ void main() {
 }
 `;
 
+// The glow of a lit sign is made on the finished picture, not in the scene: its
+// silhouette is drawn on its own, blurred, and added around the sign. Light
+// that hung in the scene got cut off wherever it met a wall or the postbox.
+const maskVertex = `
+uniform mat3 uvTransform;
+varying vec2 vUv;
+void main() {
+  vUv = (uvTransform * vec3(uv, 1.0)).xy;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const maskFragment = `
+uniform sampler2D map;
+uniform float glow;
+varying vec2 vUv;
+void main() {
+  // Low, because the tech sign is half transparent across its middle.
+  if (texture2D(map, vUv).a < 0.1) discard;
+  gl_FragColor = vec4(glow, 0.0, 0.0, 1.0);
+}
+`;
+
+const screenVertex = `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+// One direction of a gaussian; run across, then down.
+const blurFragment = `
+uniform sampler2D tMask;
+uniform vec2 direction;
+varying vec2 vUv;
+void main() {
+  float sum = 0.0;
+  float total = 0.0;
+  for (int i = -8; i <= 8; i++) {
+    float weight = exp(-float(i * i) / 24.0);
+    sum += texture2D(tMask, vUv + direction * float(i)).r * weight;
+    total += weight;
+  }
+  gl_FragColor = vec4(sum / total, 0.0, 0.0, 1.0);
+}
+`;
+
 const postFragment = `
 uniform sampler2D tDiffuse;
 uniform vec2 uRes;
+uniform sampler2D tMask;
+uniform sampler2D tGlow;
+uniform float strength;
+uniform float levels;
 varying vec2 vUv;
 
 ${DITHER_FUNCS}
@@ -202,8 +245,12 @@ void main() {
   c = pow(c, vec3(0.94)) * vec3(1.08, 1.0, 0.9);
   c += vec3(0.03, 0.018, 0.0);
 
+  // Only around the sign: over its own face the light would wash the letters
+  // out. The root keeps the falloff long, so it fades instead of stopping.
+  float around = sqrt(texture2D(tGlow, vUv).r) * (1.0 - texture2D(tMask, vUv).r);
+  c += vec3(1.0, 0.56, 0.18) * around * strength;
+
   // 5-bit colour with ordered dither: the actual "it's 2002" cue.
-  float levels = 26.0;
   float d = bayer4(vUv * uRes) - 0.35;
   c = floor(c * levels + d) / levels;
 
@@ -242,7 +289,7 @@ export function mountTown(canvas: HTMLCanvasElement, hooks: TownHooks): Town | n
     alpha: false,
     powerPreference: "high-performance",
   });
-  renderer.setClearColor(0x0a1030, 1);
+  renderer.setClearColor(SKY_CLEAR, 1);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.7;
@@ -300,6 +347,11 @@ export function mountTown(canvas: HTMLCanvasElement, hooks: TownHooks): Town | n
     depthBuffer: true,
   });
 
+  // The blur runs at half the size, which doubles its reach for free.
+  const mask = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const blurred = [0, 1].map(() => new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }));
+  const glowScene = new THREE.Scene();
+
   const postScene = new THREE.Scene();
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const resolution = new THREE.Vector2(1, 1);
@@ -307,17 +359,42 @@ export function mountTown(canvas: HTMLCanvasElement, hooks: TownHooks): Town | n
     uniforms: {
       tDiffuse: { value: lowres.texture },
       uRes: { value: resolution },
+      tMask: { value: mask.texture },
+      tGlow: { value: blurred[1].texture },
+      strength: { value: GLOW_STRENGTH },
+      levels: { value: COLOR_LEVELS },
     },
-    vertexShader: `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = vec4(position.xy, 0.0, 1.0);
-}
-`,
+    vertexShader: screenVertex,
     fragmentShader: postFragment,
   });
-  postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterial));
+  const screen = new THREE.PlaneGeometry(2, 2);
+  postScene.add(new THREE.Mesh(screen, postMaterial));
+
+  const direction = new THREE.Vector2();
+  const blurMaterial = new THREE.ShaderMaterial({
+    uniforms: { tMask: { value: mask.texture }, direction: { value: direction } },
+    vertexShader: screenVertex,
+    fragmentShader: blurFragment,
+  });
+  const blurScene = new THREE.Scene();
+  blurScene.add(new THREE.Mesh(screen, blurMaterial));
+
+  const renderGlow = (): void => {
+    const [across, down] = blurred;
+    const step = Math.max(1, Math.sqrt((mask.width * mask.height) / GLOW_PIXELS));
+    renderer.setClearColor(0x000000, 1);
+    renderer.setRenderTarget(mask);
+    renderer.render(glowScene, camera);
+    blurMaterial.uniforms.tMask.value = mask.texture;
+    direction.set(step / across.width, 0);
+    renderer.setRenderTarget(across);
+    renderer.render(blurScene, postCamera);
+    blurMaterial.uniforms.tMask.value = across.texture;
+    direction.set(0, step / down.height);
+    renderer.setRenderTarget(down);
+    renderer.render(blurScene, postCamera);
+    renderer.setClearColor(SKY_CLEAR, 1);
+  };
 
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const view = { position: new THREE.Vector3(), target: target.clone(), manual: false };
@@ -344,14 +421,21 @@ void main() {
     if (w === 0 || h === 0) return;
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
-    const pixel = Math.max(MIN_PIXEL_SIZE, Math.round(Math.sqrt((w * h) / LOWRES_PIXELS)));
+    camera.aspect = w / h;
+    narrow = camera.aspect < NARROW_ASPECT;
+    postMaterial.uniforms.levels.value = narrow ? NARROW_COLOR_LEVELS : COLOR_LEVELS;
+
+    const pixel = Math.max(
+      narrow ? NARROW_PIXEL_SIZE : MIN_PIXEL_SIZE,
+      Math.round(Math.sqrt((w * h) / LOWRES_PIXELS)),
+    );
     const lowW = Math.ceil(w / pixel);
     const lowH = Math.ceil(h / pixel);
     lowres.setSize(lowW, lowH);
     resolution.set(lowW, lowH);
+    mask.setSize(lowW, lowH);
+    for (const target of blurred) target.setSize(Math.ceil(lowW / 2), Math.ceil(lowH / 2));
 
-    camera.aspect = w / h;
-    narrow = camera.aspect < NARROW_ASPECT;
     const widen = narrow ? 1 : Math.max(1, WIDE_ASPECT / camera.aspect);
     const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * widen;
     camera.fov = THREE.MathUtils.radToDeg(Math.atan(half) * 2);
@@ -374,12 +458,11 @@ void main() {
   const signVisuals: SignVisual[] = [];
 
   // Signs are texture faces on the town mesh, so find their geometry groups
-  // once and hang a halo sprite plus an emissive boost off each one.
+  // once and give each one a silhouette for the glow and an emissive boost.
   // The exporter splits the town into one mesh per material, so a sign is
   // simply the mesh whose material is one of the three repainted textures.
   const buildSignVisuals = (root: THREE.Object3D): void => {
     root.updateMatrixWorld(true);
-    const disc = haloTexture();
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh)) return;
       const [material] = materialsOf(child);
@@ -388,43 +471,31 @@ void main() {
       if (route === undefined) return;
       if (signVisuals.some((entry) => entry.material === material)) return;
 
-      // The signs are flat quads, so the first normal is the face normal.
       const geometry = child.geometry as THREE.BufferGeometry;
       geometry.computeBoundingBox();
       const localBox = geometry.boundingBox ?? new THREE.Box3();
       const box = localBox.clone().applyMatrix4(child.matrixWorld);
       if (box.isEmpty()) return;
 
-      const normal = new THREE.Vector3(0, 1, 0);
-      const normals = geometry.getAttribute("normal") as THREE.BufferAttribute | undefined;
-      if (normals !== undefined) normal.fromBufferAttribute(normals, 0);
-      normal.transformDirection(child.matrixWorld).normalize();
-
-      const center = box.getCenter(new THREE.Vector3());
       const size = box.getSize(new THREE.Vector3());
       const radius = Math.max(size.x, size.y, size.z);
       // One sign texture is also smeared over a huge wall panel; only a
       // sign-sized quad should ever become a hover target.
       if (radius > 8 || radius < 0.2) return;
 
-      const halo = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: disc,
-          blending: THREE.AdditiveBlending,
-          transparent: true,
-          depthWrite: false,
-          opacity: 0,
-        }),
-      );
-      halo.position.copy(center).addScaledVector(normal, radius * 0.35);
-      const offset = SIGN_HALO_OFFSET[route.texture];
-      if (offset !== undefined) {
-        halo.position.x += offset[0];
-        halo.position.y += offset[1];
-        halo.position.z += offset[2];
-      }
-      halo.scale.setScalar(radius * 1.6);
-      scene.add(halo);
+      const { map } = material;
+      if (map === null) return;
+      map.updateMatrix();
+      const maskMaterial = new THREE.ShaderMaterial({
+        uniforms: { map: { value: map }, uvTransform: { value: map.matrix }, glow: { value: 0 } },
+        vertexShader: maskVertex,
+        fragmentShader: maskFragment,
+        side: material.side,
+      });
+      const silhouette = new THREE.Mesh(geometry, maskMaterial);
+      silhouette.matrixAutoUpdate = false;
+      silhouette.matrix.copy(child.matrixWorld);
+      glowScene.add(silhouette);
 
       // Click target reaches down the shop front so the door and the stall
       // under the sign count too. It scales with the sign, otherwise the small
@@ -445,7 +516,7 @@ void main() {
       material.needsUpdate = true;
       signVisuals.push({
         material,
-        halo,
+        mask: maskMaterial,
         box: hitBox,
         glow: 0,
         route,
@@ -549,13 +620,16 @@ void main() {
       entry.glow += (glowTarget - entry.glow) * ease(12, dt);
       if (Math.abs(glowTarget - entry.glow) > 0.01) moving = true;
       entry.material.emissiveIntensity = entry.route.rest + entry.glow * 0.5;
-      entry.halo.material.opacity = entry.glow * 0.5;
+      entry.mask.uniforms.glow.value = entry.glow;
     }
     stop += (goal - stop) * ease(7, dt);
     if (Math.abs(goal - stop) > 0.001) moving = true;
     else stop = goal;
 
+    postMaterial.uniforms.strength.value =
+      GLOW_STRENGTH + (reduced ? 0 : Math.sin(time * 2.4) * GLOW_SWING);
     place(time);
+    renderGlow();
     renderer.setRenderTarget(lowres);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
