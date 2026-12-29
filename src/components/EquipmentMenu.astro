@@ -15,22 +15,22 @@ const groups = TECH_CATEGORIES.map((category) => ({
 })).filter((group) => group.items.length > 0);
 ---
 
-<section class="equip" id="equipment-menu" aria-label="Keyruu's Equipment" hidden>
+<section class="equip kh-stall" id="equipment-menu" aria-label="Keyruu's Equipment" hidden>
   <button
-    class="equip-close kh-close kh-panel"
+    class="kh-close kh-panel"
     id="equipment-close"
     type="button"
     aria-label="Close the equipment menu"
   >
     ×
   </button>
-  <div class="equip-frame">
-    <div class="equip-head">
-      <span class="equip-tab">Equipment</span>
-      <span class="equip-title">Keyruu's Equipment</span>
+  <div class="kh-frame">
+    <div class="kh-head">
+      <span class="kh-tab">Equipment</span>
+      <span class="kh-title">Keyruu's Equipment</span>
     </div>
 
-    <div class="equip-main">
+    <div class="equip-main" data-layer="categories">
       <img
         class="equip-hand kh-hand"
         id="equip-hand"
@@ -47,11 +47,11 @@ const groups = TECH_CATEGORIES.map((category) => ({
         </div>
       </div>
 
-      <ul class="equip-list equip-categories" id="equip-categories" aria-label="Categories">
+      <ul class="equip-list equip-categories kh-list" id="equip-categories" aria-label="Categories">
         {groups.map((group) => (
           <li>
             <button
-              class="equip-row equip-row--category"
+              class="equip-row equip-row--category kh-row"
               type="button"
               data-label={group.label}
               data-count={group.items.length}
@@ -59,7 +59,7 @@ const groups = TECH_CATEGORIES.map((category) => ({
                 group.items.map((item) => item.data.icon).filter((icon) => icon !== undefined),
               )}
             >
-              <span class="equip-row-name">{group.label}</span>
+              <span class="kh-row-name">{group.label}</span>
               <span class="equip-row-count">{group.items.length}</span>
             </button>
           </li>
@@ -67,19 +67,28 @@ const groups = TECH_CATEGORIES.map((category) => ({
       </ul>
 
       <div class="equip-items" id="equip-items" aria-label="Items">
+        <button class="equip-back kh-panel" id="equip-back" type="button">
+          <span aria-hidden="true">‹</span>
+          <span class="equip-back-name" id="equip-back-name"></span>
+          <span class="equip-back-hint">
+            <span class="sr-only">Back to </span>Categories
+          </span>
+        </button>
         {groups.map((group, groupIndex) => (
-          <ul class="equip-list" data-category={group.key} hidden={groupIndex > 0}>
+          <ul class="equip-list kh-list" data-category={group.key} hidden={groupIndex > 0}>
             {group.items.map((item) => (
               <li>
                 <button
-                  class="equip-row equip-row--item"
+                  class="equip-row equip-row--item kh-row"
                   type="button"
                   data-href={item.data.url ?? ""}
                 >
                   <span class="equip-row-icon">
-                    {item.data.icon && <img src={item.data.icon} alt="" width="20" height="20" />}
+                    {item.data.icon && (
+                      <img src={item.data.icon} alt="" width="20" height="20" loading="lazy" />
+                    )}
                   </span>
-                  <span class="equip-row-name">{item.data.name}</span>
+                  <span class="kh-row-name">{item.data.name}</span>
                 </button>
               </li>
             ))}
@@ -88,14 +97,14 @@ const groups = TECH_CATEGORIES.map((category) => ({
       </div>
     </div>
 
-    <div class="equip-foot">
+    <div class="kh-foot">
       <div class="equip-desc kh-panel">
         <span class="equip-desc-label" id="equip-desc-label"></span>
         <span class="equip-desc-count" id="equip-desc-count"></span>
       </div>
-      <div class="equip-total kh-panel">
-        <span class="equip-total-label">Items</span>
-        <span class="equip-total-value">{tech.length}</span>
+      <div class="kh-total kh-panel">
+        <span class="kh-total-label">Items</span>
+        <span class="kh-total-value">{tech.length}</span>
       </div>
     </div>
   </div>
@@ -103,116 +112,6 @@ const groups = TECH_CATEGORIES.map((category) => ({
 
 <style>
   /* ---- the Kingdom Hearts equipment menu ---- */
-
-  .equip {
-    position: fixed;
-    inset: 0;
-    z-index: 1200;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: clamp(1rem, 5vh, 2.5rem) clamp(0.75rem, 3vh, 2rem);
-    font-family: "Satoshi", sans-serif;
-    color: #dbe6ff;
-    /* Same dimming as the record shop: the street stays visible at the edges. */
-    background:
-      linear-gradient(180deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%),
-      linear-gradient(0deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%), rgba(3, 6, 20, 0.45);
-    animation: equip-dim 200ms ease-out both;
-  }
-
-  .equip[hidden] {
-    display: none;
-  }
-
-  .equip-frame {
-    display: flex;
-    flex-direction: column;
-    gap: clamp(0.45rem, 1.1vh, 0.8rem);
-    width: min(1120px, 100%);
-    height: min(680px, 100%);
-    animation: equip-in 260ms cubic-bezier(0.2, 0.85, 0.3, 1.1) both;
-  }
-
-  @keyframes equip-in {
-    from {
-      opacity: 0;
-      transform: scale(0.94);
-    }
-  }
-
-  @keyframes equip-dim {
-    from {
-      opacity: 0;
-    }
-  }
-
-  .equip-head {
-    display: flex;
-    align-items: stretch;
-    gap: 0.55rem;
-  }
-
-  .equip-tab {
-    align-self: center;
-    padding: 0.3rem 2.4rem;
-    font-size: 1.05rem;
-    font-weight: 800;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: #eef4ff;
-    background: linear-gradient(180deg, #3a68d8, #16307d);
-    border-radius: 999px;
-    box-shadow:
-      inset 0 0 0 2px #8fb4ff55,
-      0 4px 14px rgba(0, 0, 0, 0.4);
-    text-shadow: 0 2px 0 #0a1740;
-  }
-
-  .equip-title {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 0.4rem 2.6rem;
-    font-size: 1.05rem;
-    letter-spacing: 0.06em;
-    color: #eef4ff;
-    text-shadow: 0 2px 0 #08133a;
-    clip-path: polygon(
-      0 50%,
-      1.7rem 0,
-      calc(100% - 1.7rem) 0,
-      100% 50%,
-      calc(100% - 1.7rem) 100%,
-      1.7rem 100%
-    );
-    background:
-      linear-gradient(180deg, rgba(159, 192, 255, 0.5) 0 1px, transparent 1px),
-      linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
-  }
-
-  /* Same corner plate as the postbox: over the frame's top-right corner. */
-  .equip-close {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    z-index: 3;
-    height: 2.9rem;
-  }
-
-  /* Selected with the arrows or the pointer: same blue pill as a row. */
-  .equip-close.is-active {
-    color: #ffffff;
-    background: var(--kh-pill);
-    box-shadow: var(--kh-pill-shadow);
-  }
-
-  /* Keyboard focus (Tab) only: a pointer hover selects with the blue pill. */
-  .equip-close:focus-visible {
-    outline: 2px solid #bcd4ff;
-    outline-offset: 2px;
-  }
 
   /* Three layers, left to right: the character, the categories, the items. */
   .equip-main {
@@ -261,17 +160,10 @@ const groups = TECH_CATEGORIES.map((category) => ({
     image-rendering: pixelated;
   }
 
+  /* Room for the glove, which rides the selected row's left edge, so it never
+     overlaps the layer to the left. */
   .equip-list {
-    list-style: none;
-    margin: 0;
-    /* Room for the glove, which rides the selected row's left edge, so it
-       never overlaps the layer to the left. */
-    padding: 0 0 0 1.5rem;
-    overflow-y: auto;
-  }
-
-  .equip-list > li {
-    margin-bottom: 0.22rem;
+    padding-left: 1.5rem;
   }
 
   .equip-items {
@@ -283,20 +175,9 @@ const groups = TECH_CATEGORIES.map((category) => ({
     overflow: visible;
   }
 
-  .equip-row {
-    position: relative;
-    display: grid;
-    align-items: center;
-    gap: 0.6rem;
-    width: 100%;
-    padding: 0.32rem 1rem;
-    border: none;
-    border-radius: 999px;
-    background: linear-gradient(180deg, #0a1538, #04091f);
-    box-shadow: inset 0 1px 0 rgba(159, 192, 255, 0.4);
-    font: inherit;
-    text-align: left;
-    color: #cfe0ff;
+  /* Only the compact layout needs a way back: wider ones show both layers. */
+  .equip-back {
+    display: none;
   }
 
   .equip-row--category {
@@ -311,17 +192,6 @@ const groups = TECH_CATEGORIES.map((category) => ({
      body of it is the shared .kh-hand. */
   .equip-hand {
     left: 0;
-  }
-
-  /* The focused layer's row gets the full pill. */
-  .equip-row.is-active {
-    background: var(--kh-pill);
-    color: #ffffff;
-    box-shadow: var(--kh-pill-shadow);
-  }
-
-  .equip-row:focus {
-    outline: none;
   }
 
   .equip-row-icon {
@@ -343,13 +213,6 @@ const groups = TECH_CATEGORIES.map((category) => ({
     filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.9));
   }
 
-  .equip-row-name {
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    font-size: 1rem;
-  }
-
   .equip-row-count {
     font-family: "MapleMonoNormalNL", monospace;
     font-size: 0.95rem;
@@ -361,16 +224,12 @@ const groups = TECH_CATEGORIES.map((category) => ({
     color: #dbe6ff;
   }
 
-  .equip-foot {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0.7rem;
-  }
-
   .equip-desc {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.8rem;
+    align-content: center;
+    gap: 0 0.8rem;
     padding: 0.65rem 1rem;
     font-size: 0.95rem;
     color: #cfe0ff;
@@ -384,53 +243,54 @@ const groups = TECH_CATEGORIES.map((category) => ({
     color: #8fa8dd;
   }
 
-  .equip-total {
-    display: flex;
-    align-items: baseline;
-    gap: 0.6rem;
-    padding: 0.5rem 1rem;
-  }
-
-  .equip-total-label {
-    font-family: "MapleMonoNormalNL", monospace;
-    font-size: 0.75rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: #ffe07a;
-  }
-
-  .equip-total-value {
-    font-family: "MapleMonoNormalNL", monospace;
-    font-size: 1.7rem;
-    color: #fff3b0;
-    text-shadow: 0 0 18px #ffd76a88;
-    font-variant-numeric: tabular-nums;
-  }
-
   @media (max-width: 860px) {
     .equip-main {
       grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
     }
-    .equip-actor,
-    .equip-title {
+    .equip-actor {
       display: none;
     }
-    .equip-desc {
-      flex-direction: column;
-      gap: 0.15rem;
-    }
   }
 
-  @media (max-width: 620px) {
-    .equip-foot {
-      grid-template-columns: 1fr;
+  /* One column: the categories, then the chosen category's items in their
+     place, with a plate on top that leads back. */
+  @media (max-width: 760px) {
+    .equip-main {
+      grid-template-columns: minmax(0, 1fr);
     }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .equip,
-    .equip-frame {
-      animation: none;
+    .equip-main[data-layer="categories"] .equip-items,
+    .equip-main[data-layer="items"] .equip-categories {
+      display: none;
+    }
+    .equip-back {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      display: flex;
+      align-items: center;
+      gap: 0.7rem;
+      width: 100%;
+      min-height: 44px;
+      margin-bottom: 0.5rem;
+      padding: 0 1rem;
+      border: none;
+      font: inherit;
+      text-align: left;
+      color: #eef4ff;
+    }
+    .equip-back:focus-visible {
+      outline: 2px solid #bcd4ff;
+      outline-offset: -2px;
+    }
+    .equip-back-name {
+      flex: 1;
+    }
+    .equip-back-hint {
+      font-family: "MapleMonoNormalNL", monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #8fa8dd;
     }
   }
 </style>
@@ -449,6 +309,8 @@ const groups = TECH_CATEGORIES.map((category) => ({
   const hand = document.getElementById("equip-hand");
   const marker = document.getElementById("equip-marker");
   const art = document.getElementById("equip-art");
+  const back = document.getElementById("equip-back");
+  const backName = document.getElementById("equip-back-name");
 
   if (
     menu instanceof HTMLElement &&
@@ -460,7 +322,9 @@ const groups = TECH_CATEGORIES.map((category) => ({
     main instanceof HTMLElement &&
     hand instanceof HTMLElement &&
     marker instanceof HTMLElement &&
-    art instanceof HTMLCanvasElement
+    art instanceof HTMLCanvasElement &&
+    back instanceof HTMLButtonElement &&
+    backName !== null
   ) {
     const categoryRows = [...categoryList.querySelectorAll<HTMLElement>(".equip-row")];
     const itemLists = [...itemsWrap.querySelectorAll<HTMLElement>("[data-category]")];
@@ -521,6 +385,9 @@ const groups = TECH_CATEGORIES.map((category) => ({
     const drawArt = (): void => {
       // Only a new category needs a new picture; row hovers must not repaint it.
       if (drawnCategory === category) return;
+      // Nothing is fetched for a picture nobody sees: the menu is closed, or
+      // the narrow layout has no room for it.
+      if (art.getClientRects().length === 0) return;
       drawnCategory = category;
       const ctx = art.getContext("2d");
       if (ctx === null) return;
@@ -567,16 +434,18 @@ const groups = TECH_CATEGORIES.map((category) => ({
     // left of it, the ember on its top-right corner.
     const placeCursors = (): void => {
       if (menu.hidden) return;
-      // The close button is not a row, so neither cursor has anything to point
-      // at there.
-      hand.style.visibility = onClose ? "hidden" : "";
-      marker.style.visibility = onClose ? "hidden" : "";
-      if (onClose) return;
       const stop = (layer === "categories" ? categoryRows : visibleItems())[
         layer === "categories" ? category : item
       ];
       if (stop === undefined) return;
       const box = stop.getBoundingClientRect();
+      const view = (layer === "categories" ? categoryList : itemsWrap).getBoundingClientRect();
+      const middle = box.top + box.height / 2;
+      // Nothing to point at on the close button, or on a row scrolled away.
+      const away = onClose || middle < view.top || middle > view.bottom;
+      hand.style.visibility = away ? "hidden" : "";
+      marker.style.visibility = away ? "hidden" : "";
+      if (away) return;
       const bounds = main.getBoundingClientRect();
       const top = box.top - bounds.top;
       hand.style.top = `${String(top + box.height / 2)}px`;
@@ -586,6 +455,8 @@ const groups = TECH_CATEGORIES.map((category) => ({
     };
 
     const paint = (): void => {
+      // The narrow layout shows only this layer.
+      main.dataset.layer = layer;
       // A category stays lit while its items are browsed, so the path taken is
       // still visible one layer deeper.
       categoryRows.forEach((row, index) => {
@@ -600,6 +471,7 @@ const groups = TECH_CATEGORIES.map((category) => ({
       closeButton.classList.toggle("is-active", onClose);
       const data = categoryRows[category]?.dataset;
       descLabel.textContent = data?.label ?? "";
+      backName.textContent = data?.label ?? "";
       descCount.textContent = `${data?.count ?? "0"} items`;
       drawArt();
       placeCursors();
@@ -619,6 +491,7 @@ const groups = TECH_CATEGORIES.map((category) => ({
 
     const selectCategory = (next: number): void => {
       if (categoryRows.length === 0) return;
+      itemsWrap.scrollTop = 0;
       onClose = false;
       category = (next + categoryRows.length) % categoryRows.length;
       item = 0;
@@ -637,6 +510,12 @@ const groups = TECH_CATEGORIES.map((category) => ({
       onClose = false;
       layer = next;
       paint();
+    };
+
+    // The narrow layout hides the layer that was left, so focus has to follow.
+    const enterLayer = (next: "categories" | "items"): void => {
+      setLayer(next);
+      (next === "categories" ? categoryRows[category] : visibleItems()[item])?.focus();
     };
 
     // The arrows stay on the current layer's rows: Esc closes the menu.
@@ -666,7 +545,7 @@ const groups = TECH_CATEGORIES.map((category) => ({
         overlay.setOpen(false);
         return;
       }
-      if (layer === "categories") setLayer("items");
+      if (layer === "categories") enterLayer("items");
       else openItem();
     };
 
@@ -696,14 +575,17 @@ const groups = TECH_CATEGORIES.map((category) => ({
             return true;
           }
           if (event.key === "ArrowRight" || event.key === "l") {
-            setLayer("items");
+            enterLayer("items");
             return true;
           }
           if (event.key === "ArrowLeft" || event.key === "h") {
-            setLayer("categories");
+            enterLayer("categories");
             return true;
           }
           if (event.key === "Enter" || event.key === " ") {
+            // Tabbed onto a plain button: let it act as itself.
+            const focused = document.activeElement;
+            if (focused === closeButton || focused === back) return false;
             choose();
             return true;
           }
@@ -714,23 +596,32 @@ const groups = TECH_CATEGORIES.map((category) => ({
 
     categoryList.addEventListener("scroll", placeCursors);
     itemsWrap.addEventListener("scroll", placeCursors);
-    window.addEventListener("resize", placeCursors);
+    window.addEventListener("resize", () => {
+      drawArt();
+      placeCursors();
+    });
+
+    back.addEventListener("click", () => {
+      enterLayer("categories");
+    });
 
     categoryRows.forEach((row, index) => {
-      row.addEventListener("pointerenter", () => {
+      // A finger also "enters" a row on its way to the click; only a mouse hovers.
+      row.addEventListener("pointerenter", (event) => {
+        if (event.pointerType !== "mouse") return;
         if (layer !== "categories") setLayer("categories");
         selectCategory(index);
       });
       row.addEventListener("click", () => {
         selectCategory(index);
-        setLayer("items");
-        visibleItems()[item]?.focus();
+        enterLayer("items");
       });
     });
 
     itemLists.forEach((list) => {
-      list.querySelectorAll(".equip-row").forEach((row, index) => {
-        row.addEventListener("pointerenter", () => {
+      list.querySelectorAll<HTMLElement>(".equip-row").forEach((row, index) => {
+        row.addEventListener("pointerenter", (event) => {
+          if (event.pointerType !== "mouse") return;
           if (layer !== "items") setLayer("items");
           // Hover is per item list, so only the visible one can be entered.
           if (list.hidden) return;

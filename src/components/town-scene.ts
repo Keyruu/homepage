@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { openOverlay, overlayOpen, type OverlayName } from "./game-ui";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
+import { openOverlay, OVERLAY_CHANGE_EVENT, overlayOpen, type OverlayName } from "./game-ui";
 
 // Fixed hero framing: the shop street with the stairwell, drifting a few degrees.
 const FOV = 34;
@@ -9,20 +10,54 @@ const TARGET = new THREE.Vector3(2, 6, -6);
 const ORBIT_RADIUS = Math.hypot(CAM_POSITION.x - TARGET.x, CAM_POSITION.z - TARGET.z);
 const CAM_HEIGHT = CAM_POSITION.y;
 
-// The whole post pass renders at this size, then gets upscaled as chunky pixels.
-const LOWRES_WIDTH = 480;
-const LOWRES_HEIGHT = 270;
+// All three signs fit from this aspect up. Below it the view widens to keep
+// them in frame, and below NARROW_ASPECT (phones and tablets held upright) that
+// would shrink them to nothing, so the camera visits one sign at a time.
+const WIDE_ASPECT = 1.85;
+const NARROW_ASPECT = 1.2;
 
-// The three repainted shop signs are the district links: a ray onto the
-// town finds which sign texture was hit and opens that district. The record
-// shop, the equipment menu and the postbox are stalls in this street, so
-// their signs open an overlay instead.
-// This order is also the order the arrow keys walk them in.
-const SIGN_ROUTES: { texture: string; href: string; overlay?: OverlayName }[] = [
-  { texture: "im_100000_c_6000", href: "/music", overlay: "shop" },
-  { texture: "im_a0000_c_2f00", href: "/tech", overlay: "equipment" },
-  { texture: "im_130000_c_9000", href: "/blog", overlay: "letters" },
+// The post pass renders this many pixels whatever the screen's shape, then gets
+// upscaled in whole steps, so a phone shows the same chunky pixels as a desktop.
+const LOWRES_PIXELS = 480 * 270;
+const MIN_PIXEL_SIZE = 2;
+
+// Farther than this and a press is a drag, not a tap on a sign.
+const TAP_SLOP = 10;
+
+// The three repainted shop signs are the district links: each opens its stall
+// over the town. They run left to right along the street, which is also the
+// order swipes and arrow keys walk them in. The shot is the narrow-screen
+// camera for that sign.
+interface SignRoute {
+  texture: string;
+  overlay: OverlayName;
+  shot: { position: THREE.Vector3; target: THREE.Vector3 };
+  /** How brightly the sign is lit from within when nothing points at it. */
+  rest: number;
+}
+
+const SIGN_ROUTES: SignRoute[] = [
+  {
+    texture: "im_100000_c_6000",
+    overlay: "shop",
+    shot: { position: new THREE.Vector3(5, 2.6, -23), target: new THREE.Vector3(11.5, 4, -6.7) },
+    rest: 0.5,
+  },
+  {
+    texture: "im_a0000_c_2f00",
+    overlay: "equipment",
+    shot: { position: new THREE.Vector3(-1, 2, -26), target: new THREE.Vector3(1.1, 6.4, 1.6) },
+    rest: 0,
+  },
+  {
+    texture: "im_130000_c_9000",
+    overlay: "letters",
+    shot: { position: new THREE.Vector3(-6, 2, -20), target: new THREE.Vector3(-7.8, 2.6, -7.3) },
+    rest: 0.8,
+  },
 ];
+const LAST_STOP = SIGN_ROUTES.length - 1;
+const START_STOP = SIGN_ROUTES.findIndex((route) => route.overlay === "equipment");
 
 // Soft warm disc that blooms behind a sign while it is hovered.
 const haloTexture = (): THREE.Texture => {
@@ -94,14 +129,25 @@ interface SignVisual {
   halo: THREE.Sprite;
   box: THREE.Box3;
   glow: number;
-  href: string;
-  overlay?: OverlayName;
+  route: SignRoute;
 }
 
-interface SignHit {
-  material: THREE.Material;
-  href: string;
-  overlay?: OverlayName;
+export interface TownHooks {
+  /** Share of the model downloaded, or null when the server sends no length. */
+  onProgress: (ratio: number | null) => void;
+  onReady: () => void;
+  onFail: (error: unknown) => void;
+  /** The narrow camera turned to this sign; null when all signs are in frame. */
+  onFocus: (name: OverlayName | null) => void;
+}
+
+export interface Town {
+  start: () => void;
+  stop: () => void;
+  /** Lights a sign and, on narrow screens, turns the camera to it. */
+  select: (name: OverlayName | null) => void;
+  /** Downloads the town; call again after onFail to retry. */
+  load: () => void;
 }
 
 const skyVertex = `
@@ -186,10 +232,7 @@ const readCamOverride = (): CamOverride | null => {
   };
 };
 
-export function mountTown(canvas: HTMLCanvasElement): {
-  start: () => void;
-  stop: () => void;
-} | null {
+export function mountTown(canvas: HTMLCanvasElement, hooks: TownHooks): Town | null {
   const host = canvas.parentElement;
   if (host === null) return null;
 
@@ -251,7 +294,7 @@ export function mountTown(canvas: HTMLCanvasElement): {
   // Cinematic fog keeps the far roofs from popping against the sky.
   scene.fog = new THREE.FogExp2(0x232a52, 0.006);
 
-  const lowres = new THREE.WebGLRenderTarget(LOWRES_WIDTH, LOWRES_HEIGHT, {
+  const lowres = new THREE.WebGLRenderTarget(1, 1, {
     minFilter: THREE.NearestFilter,
     magFilter: THREE.NearestFilter,
     depthBuffer: true,
@@ -259,7 +302,7 @@ export function mountTown(canvas: HTMLCanvasElement): {
 
   const postScene = new THREE.Scene();
   const postCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const resolution = new THREE.Vector2(LOWRES_WIDTH, LOWRES_HEIGHT);
+  const resolution = new THREE.Vector2(1, 1);
   const postMaterial = new THREE.ShaderMaterial({
     uniforms: {
       tDiffuse: { value: lowres.texture },
@@ -276,33 +319,47 @@ void main() {
   });
   postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), postMaterial));
 
+  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const view = { position: new THREE.Vector3(), target: target.clone(), manual: false };
+  const baseAngle = Math.atan2(CAM_POSITION.x - target.x, CAM_POSITION.z - target.z);
+  const pointer = { x: 0, y: 0 };
+
+  // Where the narrow camera is along the signs and where it is heading; 1.5 is
+  // halfway between the second and the third.
+  let narrow = false;
+  let stop = START_STOP;
+  let goal = START_STOP;
+  let focused: OverlayName | null = null;
+
+  const reportFocus = (): void => {
+    const next = narrow ? (SIGN_ROUTES[Math.round(goal)]?.overlay ?? null) : null;
+    if (next === focused) return;
+    focused = next;
+    hooks.onFocus(next);
+  };
+
   const resize = (): void => {
     const w = host.clientWidth;
     const h = host.clientHeight;
     if (w === 0 || h === 0) return;
     renderer.setPixelRatio(1);
     renderer.setSize(w, h, false);
-    const lowH = Math.max(1, Math.round((LOWRES_WIDTH * h) / w));
-    lowres.setSize(LOWRES_WIDTH, lowH);
-    resolution.set(LOWRES_WIDTH, lowH);
+    const pixel = Math.max(MIN_PIXEL_SIZE, Math.round(Math.sqrt((w * h) / LOWRES_PIXELS)));
+    const lowW = Math.ceil(w / pixel);
+    const lowH = Math.ceil(h / pixel);
+    lowres.setSize(lowW, lowH);
+    resolution.set(lowW, lowH);
+
     camera.aspect = w / h;
+    narrow = camera.aspect < NARROW_ASPECT;
+    const widen = narrow ? 1 : Math.max(1, WIDE_ASPECT / camera.aspect);
+    const half = Math.tan(THREE.MathUtils.degToRad(FOV / 2)) * widen;
+    camera.fov = THREE.MathUtils.radToDeg(Math.atan(half) * 2);
     camera.updateProjectionMatrix();
+    reportFocus();
+    // Resizing clears the canvas, and a paused town would stay blank.
+    wake();
   };
-  resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(host);
-
-  const pointer = { x: 0, y: 0 };
-  host.addEventListener("pointermove", (event) => {
-    const rect = host.getBoundingClientRect();
-    pointer.x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
-    pointer.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
-  });
-
-  const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const view = { position: new THREE.Vector3(), target: target.clone(), manual: false };
-  const baseAngle = Math.atan2(CAM_POSITION.x - target.x, CAM_POSITION.z - target.z);
-  let raf = 0;
 
   let townRoot: THREE.Object3D | null = null;
 
@@ -315,7 +372,6 @@ void main() {
     });
   };
   const signVisuals: SignVisual[] = [];
-  let highlighted: THREE.Material | null = null;
 
   // Signs are texture faces on the town mesh, so find their geometry groups
   // once and hang a halo sprite plus an emissive boost off each one.
@@ -361,7 +417,7 @@ void main() {
         }),
       );
       halo.position.copy(center).addScaledVector(normal, radius * 0.35);
-      const offset: [number, number, number] | undefined = SIGN_HALO_OFFSET[route.texture];
+      const offset = SIGN_HALO_OFFSET[route.texture];
       if (offset !== undefined) {
         halo.position.x += offset[0];
         halo.position.y += offset[1];
@@ -381,31 +437,26 @@ void main() {
         new THREE.Vector3(box.max.x + side, box.max.y + size.y * 0.3, box.max.z + depth),
       );
 
-      material.emissive = new THREE.Color(0xffcf7a);
-      material.emissiveIntensity = 0;
+      // Lit through its own texture, so the lettering brightens instead of
+      // washing out.
+      material.emissive = new THREE.Color(0xffffff);
+      material.emissiveMap = material.map;
+      material.emissiveIntensity = route.rest;
+      material.needsUpdate = true;
       signVisuals.push({
         material,
         halo,
         box: hitBox,
         glow: 0,
-        href: route.href,
-        overlay: route.overlay,
+        route,
       });
     });
-
-    // The glb yields the signs in file order, which is not a route order;
-    // sort them so the keyboard walk is music, tech, blog.
-    signVisuals.sort(
-      (a, b) =>
-        SIGN_ROUTES.findIndex((route) => route.href === a.href) -
-        SIGN_ROUTES.findIndex((route) => route.href === b.href),
-    );
   };
 
   // Hover targets are the sign's projected hit box: the sign, the door under
   // it and the stall beside it all land in one padded 2D rectangle. The nearest
   // box under the pointer wins, so two overlapping signs never fight.
-  const pickSign = (clientX: number, clientY: number): SignHit | null => {
+  const pickSign = (clientX: number, clientY: number): SignVisual | null => {
     if (townRoot === null) return null;
     const rect = canvas.getBoundingClientRect();
     const pad = 16;
@@ -443,15 +494,11 @@ void main() {
       nearest = visual;
     }
 
-    if (nearest === null) return null;
-    return { material: nearest.material, href: nearest.href, overlay: nearest.overlay };
+    return nearest;
   };
 
-  // A sign with an overlay opens it over the town; anything else navigates.
-  const openSign = (sign: { href: string; overlay?: OverlayName }): void => {
-    if (sign.overlay === undefined) window.location.href = sign.href;
-    else openOverlay(sign.overlay);
-  };
+  const lookFrom = new THREE.Vector3();
+  const lookAt = new THREE.Vector3();
 
   const place = (time: number): void => {
     if (view.manual) {
@@ -465,6 +512,16 @@ void main() {
       return;
     }
     const drift = reduced ? 0 : Math.sin(time * 0.06) * 0.05;
+    if (narrow) {
+      const from = SIGN_ROUTES[Math.floor(stop)].shot;
+      const to = SIGN_ROUTES[Math.ceil(stop)].shot;
+      lookFrom.lerpVectors(from.position, to.position, stop % 1);
+      lookAt.lerpVectors(from.target, to.target, stop % 1);
+      camera.position.copy(lookFrom);
+      camera.position.x += drift * 8;
+      camera.lookAt(lookAt);
+      return;
+    }
     const angle = baseAngle + drift + pointer.x * 0.05;
     camera.position.set(
       target.x + Math.sin(angle) * ORBIT_RADIUS,
@@ -474,105 +531,139 @@ void main() {
     camera.lookAt(target);
   };
 
-  const drawFrame = (time: number): void => {
+  // A hovered sign wins over the one the keyboard is on, which wins over the
+  // one the narrow camera faces.
+  let hovered: SignVisual | null = null;
+  let selected: OverlayName | null = null;
+  const litSign = (): OverlayName | null => hovered?.route.overlay ?? selected ?? focused;
+
+  // Eases by elapsed time, so the town moves the same on a 120 Hz screen.
+  const ease = (rate: number, dt: number): number => (reduced ? 1 : 1 - Math.exp(-rate * dt));
+
+  // Returns whether anything is still easing towards its target.
+  const drawFrame = (time: number, dt: number): boolean => {
+    const lit = litSign();
+    let moving = false;
     for (const entry of signVisuals) {
-      const glowTarget = entry.material === highlighted ? 1 : 0;
-      entry.glow += (glowTarget - entry.glow) * 0.18;
-      entry.material.emissiveIntensity = entry.glow * 0.18;
-      const halo = entry.halo.material;
-      if (halo instanceof THREE.SpriteMaterial) halo.opacity = entry.glow * 0.5;
+      const glowTarget = entry.route.overlay === lit ? 1 : 0;
+      entry.glow += (glowTarget - entry.glow) * ease(12, dt);
+      if (Math.abs(glowTarget - entry.glow) > 0.01) moving = true;
+      entry.material.emissiveIntensity = entry.route.rest + entry.glow * 0.5;
+      entry.halo.material.opacity = entry.glow * 0.5;
     }
+    stop += (goal - stop) * ease(7, dt);
+    if (Math.abs(goal - stop) > 0.001) moving = true;
+    else stop = goal;
+
     place(time);
     renderer.setRenderTarget(lowres);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     renderer.render(postScene, postCamera);
-  };
-
-  const loop = (now: number): void => {
-    drawFrame(now / 1000);
-    raf = requestAnimationFrame(loop);
+    return moving;
   };
 
   // The page decides when the town is on screen, so the loop follows an
-  // explicit start/stop instead of running for the whole visit.
+  // explicit start/stop. It also sleeps behind an open stall, and with reduced
+  // motion it only draws when something changed; wake() draws the next frame.
   let active = false;
+  let raf = 0;
+  let clock = 0;
+  let previous = 0;
 
-  const resume = (): void => {
-    if (raf !== 0) return;
-    if (reduced) {
-      drawFrame(0);
-      return;
-    }
+  const loop = (now: number): void => {
+    raf = 0;
+    // Capped, so the drift carries on after a pause instead of jumping.
+    const dt = Math.min(0.05, Math.max(0, (now - previous) / 1000));
+    previous = now;
+    clock += dt;
+    const moving = drawFrame(clock, dt);
+    if (!reduced && (moving || !overlayOpen())) wake();
+  };
+
+  const wake = (): void => {
+    if (!active || raf !== 0 || townRoot === null || document.hidden) return;
     raf = requestAnimationFrame(loop);
   };
 
   const pause = (): void => {
-    if (raf === 0) return;
     cancelAnimationFrame(raf);
     raf = 0;
   };
 
-  const start = (): void => {
-    active = true;
-    resume();
+  const turnTo = (index: number): void => {
+    goal = THREE.MathUtils.clamp(index, 0, LAST_STOP);
+    reportFocus();
+    wake();
   };
 
-  const stop = (): void => {
-    active = false;
-    pause();
+  resize();
+  new ResizeObserver(resize).observe(host);
+
+  const hover = (next: SignVisual | null): void => {
+    if (next === hovered) return;
+    hovered = next;
+    wake();
   };
 
-  canvas.addEventListener("pointermove", (event) => {
-    if (event.pointerType !== "mouse") return;
-    highlighted = pickSign(event.clientX, event.clientY)?.material ?? null;
-  });
-
-  canvas.addEventListener("pointerleave", () => {
-    highlighted = null;
-  });
+  // A press is a tap until it travels; on a narrow screen travelling sideways
+  // turns the camera along the signs.
+  let drag: { id: number; x: number; y: number; stop: number } | null = null;
+  let dragged = false;
 
   canvas.addEventListener("pointerdown", (event) => {
-    const hit = pickSign(event.clientX, event.clientY);
-    if (hit !== null) openSign(hit);
+    if (!event.isPrimary) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, stop: Math.round(goal) };
+    dragged = false;
+    canvas.setPointerCapture(event.pointerId);
   });
 
-  // The street is also walkable from the keyboard: the arrows move the glow
-  // from sign to sign and Enter takes the one it is on. An open overlay owns
-  // the keyboard, so it claims those keys first.
-  const selectSign = (delta: number): void => {
-    if (signVisuals.length === 0) return;
-    const current = signVisuals.findIndex((entry) => entry.material === highlighted);
-    const next =
-      current === -1
-        ? Math.max(0, delta > 0 ? 0 : signVisuals.length - 1)
-        : (current + delta + signVisuals.length) % signVisuals.length;
-    highlighted = signVisuals[next]?.material ?? null;
+  canvas.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "mouse") {
+      const rect = canvas.getBoundingClientRect();
+      pointer.x = ((event.clientX - rect.left) / rect.width - 0.5) * 2;
+      pointer.y = ((event.clientY - rect.top) / rect.height - 0.5) * 2;
+      hover(pickSign(event.clientX, event.clientY));
+    }
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    if (Math.hypot(dx, event.clientY - drag.y) > TAP_SLOP) dragged = true;
+    if (!narrow || !dragged) return;
+    stop = THREE.MathUtils.clamp(drag.stop - dx / canvas.clientWidth, 0, LAST_STOP);
+    goal = stop;
+    wake();
+  });
+
+  const endDrag = (event: PointerEvent): void => {
+    if (drag?.id !== event.pointerId) return;
+    const dx = event.clientX - drag.x;
+    const from = drag.stop;
+    drag = null;
+    if (!narrow || !dragged) return;
+    const far = event.type === "pointerup" && Math.abs(dx) > canvas.clientWidth * 0.12;
+    turnTo(far ? from - Math.sign(dx) : from);
   };
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
 
-  document.addEventListener("keydown", (event) => {
-    // An open overlay owns the keyboard, so it claims those keys first.
-    if (!active || overlayOpen()) return;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") {
-      selectSign(1);
-      event.preventDefault();
-      return;
-    }
-    if (event.key === "ArrowLeft" || event.key === "ArrowUp") {
-      selectSign(-1);
-      event.preventDefault();
-      return;
-    }
-    if (event.key !== "Enter" && event.key !== " ") return;
-    const visual = signVisuals.find((entry) => entry.material === highlighted);
-    if (visual === undefined) return;
-    event.preventDefault();
-    openSign(visual);
+  canvas.addEventListener("pointerleave", () => {
+    hover(null);
   });
 
+  // On click rather than pointerdown: a stall opened on the press would receive
+  // the click of the same tap.
+  canvas.addEventListener("click", (event) => {
+    if (dragged) return;
+    const hit = pickSign(event.clientX, event.clientY);
+    if (hit === null) return;
+    turnTo(SIGN_ROUTES.indexOf(hit.route));
+    openOverlay(hit.route.overlay);
+  });
+
+  document.addEventListener(OVERLAY_CHANGE_EVENT, wake);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
-    else if (active) resume();
+    else wake();
   });
 
   if (import.meta.env.DEV) {
@@ -582,12 +673,13 @@ void main() {
       camera,
       renderer,
       scene01: postMaterial,
-      pickAt: (x: number, y: number): string | null => pickSign(x, y)?.href ?? null,
-      highlight: (): string | null =>
-        signVisuals.find((entry) => entry.material === highlighted)?.href ?? null,
+      pickAt: (x: number, y: number): string | null => pickSign(x, y)?.route.overlay ?? null,
+      highlight: litSign,
+      shots: SIGN_ROUTES.map((route) => route.shot),
+      frames: () => renderer.info.render.frame,
       boxes: () =>
         signVisuals.map((entry) => ({
-          href: entry.href,
+          name: entry.route.overlay,
           min: entry.box.min.toArray().map((v) => Number(v.toFixed(1))),
           max: entry.box.max.toArray().map((v) => Number(v.toFixed(1))),
         })),
@@ -599,40 +691,60 @@ void main() {
     };
   }
 
-  new GLTFLoader().load(
-    "/traverse-town.glb",
-    (gltf) => {
-      gltf.scene.traverse((child) => {
-        if (child instanceof THREE.Mesh) {
-          child.castShadow = false;
-          child.receiveShadow = false;
-          const materials = Array.isArray(child.material) ? child.material : [child.material];
-          for (const material of materials) {
-            if (material instanceof THREE.MeshStandardMaterial) {
-              // The rip marks every material alphaMode BLEND; blending a whole
-              // town kills depth writes and washes the image out.
-              material.transparent = false;
-              material.depthWrite = true;
-              material.alphaTest = 0.5;
-              material.metalness = 0;
-              material.roughness = 1;
-            }
-          }
-        }
-      });
-      townRoot = gltf.scene;
-      scene.add(gltf.scene);
-      applySeeThrough(gltf.scene);
-      buildSignVisuals(gltf.scene);
-      host.classList.add("town-ready");
-      if (active) resume();
-    },
-    undefined,
-    () => {
-      host.classList.add("town-failed");
-      if (active) resume();
-    },
-  );
+  let loading = false;
 
-  return { start, stop };
+  const load = (): void => {
+    if (loading || townRoot !== null) return;
+    loading = true;
+    new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).load(
+      "/traverse-town.glb",
+      (gltf) => {
+        loading = false;
+        gltf.scene.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          for (const material of materialsOf(child)) {
+            if (!(material instanceof THREE.MeshStandardMaterial)) continue;
+            // The rip marks every material alphaMode BLEND; blending a whole
+            // town kills depth writes and washes the image out.
+            material.transparent = false;
+            material.depthWrite = true;
+            material.alphaTest = 0.5;
+            material.metalness = 0;
+            material.roughness = 1;
+          }
+        });
+        townRoot = gltf.scene;
+        scene.add(gltf.scene);
+        applySeeThrough(gltf.scene);
+        buildSignVisuals(gltf.scene);
+        hooks.onReady();
+        wake();
+      },
+      (event) => {
+        hooks.onProgress(event.lengthComputable ? event.loaded / event.total : null);
+      },
+      (error) => {
+        loading = false;
+        hooks.onFail(error);
+      },
+    );
+  };
+
+  return {
+    start: () => {
+      active = true;
+      wake();
+    },
+    stop: () => {
+      active = false;
+      pause();
+    },
+    select: (name) => {
+      selected = name;
+      const index = SIGN_ROUTES.findIndex((route) => route.overlay === name);
+      if (index !== -1) turnTo(index);
+      else wake();
+    },
+    load,
+  };
 }

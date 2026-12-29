@@ -100,6 +100,7 @@ export default defineConfig(
   // The game UI modules drive the DOM, a render loop and three's imperative API
   {
     files: [
+      "src/components/town-music.ts",
       "src/components/town-scene.ts",
       "src/components/cursor.ts",
       "src/components/overlay.ts",

@@ -17,11 +17,194 @@
     0 10px 26px rgba(0, 0, 0, 0.45);
 }
 
+/* ---- the frame the record shop and the equipment menu are both built in ---- */
+
+.kh-stall {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(1rem, 5vh, 2.5rem) clamp(0.75rem, 3vh, 2rem);
+  font-family: "Satoshi", sans-serif;
+  color: #dbe6ff;
+  /* The town stays visible behind the stall, so only dim it. Hard black at the
+     top and bottom edges fades out, so the plates sit in darkness. */
+  background:
+    linear-gradient(180deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%),
+    linear-gradient(0deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%), rgba(3, 6, 20, 0.45);
+  animation: kh-dim 200ms ease-out both;
+}
+
+.kh-stall[hidden] {
+  display: none;
+}
+
+/* The game's menus are not one window: every piece floats on its own, and the
+   gaps between them are the look. */
+.kh-frame {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(0.45rem, 1.1vh, 0.8rem);
+  width: min(1120px, 100%);
+  height: min(680px, 100%);
+  /* Comes in from just under size instead of appearing whole. */
+  animation: kh-in 260ms cubic-bezier(0.2, 0.85, 0.3, 1.1) both;
+}
+
+@keyframes kh-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@keyframes kh-dim {
+  from {
+    opacity: 0;
+  }
+}
+
+.kh-head {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+.kh-tab {
+  align-self: center;
+  padding: 0.3rem 2.4rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #eef4ff;
+  background: linear-gradient(180deg, #3a68d8, #16307d);
+  border-radius: 999px;
+  box-shadow:
+    inset 0 0 0 2px #8fb4ff55,
+    0 4px 14px rgba(0, 0, 0, 0.4);
+  text-shadow: 0 2px 0 #0a1740;
+}
+
+/* Elongated diamond: pointed on both ends, with the same lit top edge as the
+   item pills. */
+.kh-title {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4rem 2.6rem;
+  font-size: 1.05rem;
+  letter-spacing: 0.06em;
+  color: #eef4ff;
+  text-shadow: 0 2px 0 #08133a;
+  clip-path: polygon(
+    0 50%,
+    1.7rem 0,
+    calc(100% - 1.7rem) 0,
+    100% 50%,
+    calc(100% - 1.7rem) 100%,
+    1.7rem 100%
+  );
+  background:
+    linear-gradient(180deg, rgba(159, 192, 255, 0.5) 0 1px, transparent 1px),
+    linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
+}
+
+/* The list is only a scroller: each row is its own dark pill, so nothing sits
+   between the items and the street behind them. */
+.kh-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.kh-list > li {
+  margin-bottom: 0.22rem;
+}
+
+.kh-row {
+  position: relative;
+  display: grid;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.32rem 1rem;
+  border: none;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #0a1538, #04091f);
+  /* One light line along the top edge reads as a lit rim on each pill. */
+  box-shadow: inset 0 1px 0 rgba(159, 192, 255, 0.4);
+  font: inherit;
+  text-align: left;
+  color: #cfe0ff;
+}
+
+/* Selected with the arrows or the pointer. */
+.kh-row.is-active,
+.kh-close.is-active {
+  color: #ffffff;
+  background: var(--kh-pill);
+  box-shadow: var(--kh-pill-shadow);
+}
+
+/* The blue pill is the selection indicator, so the browser's focus ring only
+   doubles it up. */
+.kh-row:focus {
+  outline: none;
+}
+
+.kh-row-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 1rem;
+}
+
+.kh-foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.7rem;
+}
+
+/* The gold counter plate in the footer. */
+.kh-total {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.5rem 1rem;
+}
+
+.kh-total-label {
+  font-family: "MapleMonoNormalNL", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #ffe07a;
+}
+
+.kh-total-value {
+  font-family: "MapleMonoNormalNL", monospace;
+  font-size: 1.7rem;
+  color: #fff3b0;
+  text-shadow: 0 0 18px #ffd76a88;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The square plate in the corner that leaves the stall. */
 .kh-close {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  z-index: 3;
   display: grid;
   place-items: center;
   width: 2.9rem;
+  height: 2.9rem;
   padding: 0;
   border: none;
   color: #eef4ff;
@@ -32,6 +215,43 @@
 
 .kh-close:hover {
   color: #fff6cf;
+}
+
+/* Keyboard focus (Tab) only: a pointer hover selects with the blue pill. */
+.kh-close:focus-visible {
+  outline: 2px solid #bcd4ff;
+  outline-offset: 2px;
+}
+
+/* Below this width the frame reaches the corner, so the head makes room for
+   the close plate. */
+@media (max-width: 1240px) {
+  .kh-head {
+    min-height: 2.9rem;
+    padding-right: 3.2rem;
+  }
+}
+
+/* The stalls' compact layout: phones in portrait. */
+@media (max-width: 760px) {
+  .kh-stall {
+    padding: 1rem;
+  }
+
+  .kh-frame {
+    height: 100%;
+  }
+
+  .kh-title {
+    display: none;
+  }
+}
+
+/* Fingers need taller rows than a pointer does. */
+@media (pointer: coarse) {
+  .kh-row {
+    min-height: 44px;
+  }
 }
 
 /* The glove that points at the selection and the ember on its corner. */
@@ -81,6 +301,8 @@ html.overlay-open .keyhole {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .kh-stall,
+  .kh-frame,
   .kh-hand,
   .kh-ember {
     animation: none;

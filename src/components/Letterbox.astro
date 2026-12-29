@@ -21,8 +21,13 @@ const letters = posts.map((post) => ({
 }));
 ---
 
-<section class="mail" id="letterbox" aria-label="Keyruu's letters" hidden>
-  <button class="mail-close" id="mail-close" type="button" aria-label="Leave the letters">
+<section class="mail kh-stall" id="letterbox" aria-label="Keyruu's letters" hidden>
+  <button
+    class="mail-close kh-close kh-panel"
+    id="mail-close"
+    type="button"
+    aria-label="Leave the letters"
+  >
     ×
   </button>
   <div class="mail-main" id="mail-main">
@@ -57,26 +62,10 @@ const letters = posts.map((post) => ({
 <style>
   /* ---- the Kingdom Hearts postbox: nothing but the letters ---- */
 
+  /* The shared stall, but stretched so the letters use the full height. */
   .mail {
-    position: fixed;
-    inset: 0;
-    z-index: 1200;
-    display: flex;
-    /* Stretch so the letters use the full viewport height. */
     align-items: stretch;
-    justify-content: center;
-    padding: 0 clamp(0.75rem, 3vh, 2rem);
-    font-family: "Satoshi", sans-serif;
-    color: #dbe6ff;
-    /* The town keeps running behind the letters, so only dim it. */
-    background:
-      linear-gradient(180deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%),
-      linear-gradient(0deg, rgba(2, 4, 14, 0.96) 6%, rgba(2, 4, 14, 0) 34%), rgba(3, 6, 20, 0.45);
-    animation: mail-dim 200ms ease-out both;
-  }
-
-  .mail[hidden] {
-    display: none;
+    padding-block: 0;
   }
 
   /* Left padding is the rail the glove sits on, outside the scrolling list. */
@@ -108,6 +97,7 @@ const letters = posts.map((post) => ({
        below the last one so it never sits flush against the edge. */
     padding: 3.4rem 0 1.5rem;
     overflow-y: auto;
+    overscroll-behavior: contain;
     /* Wheel, trackpad and keyboard glides instead of jumping. */
     scroll-behavior: smooth;
     animation: mail-in 260ms cubic-bezier(0.2, 0.85, 0.3, 1.1) both;
@@ -189,12 +179,6 @@ const letters = posts.map((post) => ({
     }
   }
 
-  @keyframes mail-dim {
-    from {
-      opacity: 0;
-    }
-  }
-
   /* Each letter is an envelope front: paper and a folded flap with a drawn
      crease, no chrome around it. */
   .mail-letter {
@@ -219,13 +203,14 @@ const letters = posts.map((post) => ({
       box-shadow 160ms ease;
   }
 
-  /* The flap is drawn rather than clipped so it keeps a crisp crease at any
-     card height. */
+  /* The flap is drawn rather than clipped so it keeps a crisp crease. Its height
+     is fixed, so the crease stays above the text however tall the card grows. */
   .mail-letter::before {
     content: "";
     position: absolute;
-    inset: 0;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0 L50 40 L100 0' fill='%23e9d8b2' stroke='%23b49a6a' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
+    inset: 0 0 auto;
+    height: 3rem;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 0 L50 97 L100 0' fill='%23e9d8b2' stroke='%23b49a6a' stroke-width='1' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E")
       center / 100% 100% no-repeat;
     pointer-events: none;
   }
@@ -266,7 +251,6 @@ const letters = posts.map((post) => ({
     --tilt: 0.4deg;
   }
 
-  .mail-letter:hover,
   .mail-letter.is-active {
     transform: rotate(0deg) translateY(-2px);
     box-shadow:
@@ -282,7 +266,6 @@ const letters = posts.map((post) => ({
   }
 
   /* The letter slides up out of the envelope; the flap stays drawn on top. */
-  .mail-list > li:hover::before,
   .mail-list > li:has(.mail-letter.is-active)::before {
     /* No rotation: a tilted 1px gradient rasterises into broken, stepped
        segments at fractional device pixels. */
@@ -313,7 +296,7 @@ const letters = posts.map((post) => ({
     text-overflow: ellipsis;
     font-size: 0.95rem;
     line-height: 1.45;
-    color: rgba(43, 36, 22, 0.62);
+    color: rgba(43, 36, 22, 0.72);
   }
 
   .mail-date {
@@ -323,69 +306,89 @@ const letters = posts.map((post) => ({
     font-size: 0.78rem;
     letter-spacing: 0.1em;
     text-transform: uppercase;
-    color: rgba(43, 36, 22, 0.5);
+    color: rgba(43, 36, 22, 0.7);
   }
 
-  /* Sits in the corner over the flap, not over any text. */
-  .mail-close {
-    position: absolute;
-    top: 1rem;
-    right: 1rem;
-    z-index: 3;
-    display: grid;
-    place-items: center;
-    width: 2.9rem;
-    height: 2.9rem;
-    padding: 0;
-    border: none;
-    border-radius: 9px;
-    font: inherit;
-    font-size: 1.2rem;
-    line-height: 1;
-    color: #eef4ff;
-    background: linear-gradient(180deg, rgba(21, 45, 118, 0.92), rgba(7, 16, 48, 0.94));
-    box-shadow:
-      inset 0 0 0 1px rgba(168, 196, 255, 0.5),
-      0 6px 16px rgba(0, 0, 0, 0.45);
-  }
-
-  /* Same blue pill as the other overlays' close buttons. */
+  /* The other stalls toggle this pill from their selection; here it is hover. */
   .mail-close:hover,
   .mail-close:focus-visible {
     color: #ffffff;
-    background: linear-gradient(90deg, #4f7ee6, #2a4fb0 60%, #1c3a8c);
-    box-shadow:
-      inset 0 1px 0 rgba(220, 233, 255, 0.6),
-      inset 0 0 0 1px #bcd4ff99,
-      0 0 18px #4f7ee655;
+    background: var(--kh-pill);
+    box-shadow: var(--kh-pill-shadow);
   }
 
-  .mail-close:focus-visible {
-    outline: 2px solid #bcd4ff;
-    outline-offset: 2px;
+  /* The letters would reach under the close plate, so they stop short of it. */
+  @media (max-width: 920px) {
+    .mail {
+      padding-right: 4.4rem;
+    }
   }
 
-  @media (max-width: 560px) {
+  /* Phones: the glove and the rail give their width to the letters, and the
+     list starts below the close plate so nothing scrolls under it. */
+  @media (max-width: 760px) {
+    .mail {
+      padding: 4.4rem 1rem 0;
+    }
+
     .mail-main {
-      padding-left: 1.7rem;
+      padding-left: 0;
     }
+
+    .mail-hand,
+    .mail-rail {
+      display: none;
+    }
+
+    .mail-scroll {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .mail-list {
+      gap: 1.6rem;
+      /* The side room keeps the tilted corners and the glow from being cut. */
+      margin-inline: -0.5rem;
+      padding: 3rem 0.5rem 1.5rem;
+    }
+
     .mail-letter {
-      padding: 3.2rem 1rem 1.1rem;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.3rem;
+      padding: 3.3rem 1.1rem 1.1rem;
     }
-    .mail-subject {
-      font-size: 1.1rem;
+
+    /* The date slots in between the title and the description. */
+    .mail-body {
+      display: contents;
+    }
+
+    .mail-subject,
+    .mail-desc {
+      position: relative;
+      z-index: 1;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      white-space: normal;
+    }
+
+    .mail-date {
+      order: 1;
+    }
+
+    .mail-desc {
+      order: 2;
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .mail,
     .mail-list,
     .mail-letter,
     .mail-list > li::before,
     .mail-hand {
       animation: none;
       transition: none;
-      transform: none;
     }
 
     .mail-list {
@@ -520,16 +523,23 @@ const letters = posts.map((post) => ({
       { passive: false },
     );
 
-    // Without a close button the dimmed town behind the letters does the job.
+    // Clicking the dimmed town also leaves. The press has to start there too:
+    // the tap that opened the postbox ends on it.
+    let pressedBackdrop = false;
+    mail.addEventListener("pointerdown", (event) => {
+      pressedBackdrop = event.target === mail;
+    });
     mail.addEventListener("click", (event) => {
-      if (event.target === mail) overlay.setOpen(false);
+      if (pressedBackdrop && event.target === mail) overlay.setOpen(false);
     });
 
     list.addEventListener("scroll", update);
     window.addEventListener("resize", update);
 
     letters.forEach((letter, index) => {
-      letter.addEventListener("pointerenter", () => {
+      letter.addEventListener("pointerenter", (event) => {
+        // A finger landing on a letter to scroll is not a selection.
+        if (event.pointerType === "touch") return;
         select(index);
       });
       letter.addEventListener("focus", () => {

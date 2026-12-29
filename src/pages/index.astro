@@ -7,6 +7,11 @@ import RecordShop from "../components/RecordShop.astro";
 import EquipmentMenu from "../components/EquipmentMenu.astro";
 import Letterbox from "../components/Letterbox.astro";
 import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
+import { getReleases, releaseSong } from "../releases";
+
+// The newest release with a file plays in the street; without any, the town
+// stays silent and has no music button.
+const streetSong = (await getReleases()).map(releaseSong).find((song) => song !== undefined);
 ---
 
 <!doctype html>
@@ -61,11 +66,17 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
         display: block;
         opacity: 0;
         transition: opacity 0.6s ease;
+        image-rendering: pixelated;
+        /* Swipes turn the camera; pinching still zooms the page. */
+        touch-action: pinch-zoom;
+        /* Out of town the canvas is only invisible, so it must not take taps. */
+        pointer-events: none;
       }
 
       /* Only in town mode, and only once the glb is in. */
       .stage.game-mode.town-ready canvas {
         opacity: 1;
+        pointer-events: auto;
       }
 
       .stage.town-failed {
@@ -113,6 +124,170 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
         display: none;
       }
 
+      /* The signs as real buttons. In a wide town the glowing sign itself shows
+         where the keyboard is, so the bar is only there for assistive tech; on
+         an upright screen, or without the 3D town, it is the visible way round. */
+      .town-bar {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+      }
+
+      .stage:not(.game-mode) .town-bar,
+      .stage:not(.game-mode) .town-status {
+        display: none;
+      }
+
+      .stage.game-mode.town-narrow .town-bar,
+      .stage.game-mode.town-failed .town-bar {
+        right: 1rem;
+        bottom: calc(1rem + env(safe-area-inset-bottom));
+        left: 1rem;
+        z-index: 2;
+        display: flex;
+        gap: 0.5rem;
+        width: auto;
+        max-width: 26rem;
+        height: auto;
+        margin-inline: auto;
+        overflow: visible;
+        clip-path: none;
+      }
+
+      .town-bar button {
+        flex: 1;
+        min-height: 48px;
+        padding: 0 0.5rem;
+        border: none;
+        border-radius: 999px;
+        font: inherit;
+        font-size: 1rem;
+        color: #cfe0ff;
+        background: linear-gradient(180deg, #0a1538, #04091f);
+        box-shadow: inset 0 1px 0 rgba(159, 192, 255, 0.4);
+      }
+
+      .town-bar button[aria-current="true"] {
+        color: #fff;
+        background: var(--kh-pill);
+        box-shadow: var(--kh-pill-shadow);
+      }
+
+      .town-bar button:focus-visible {
+        outline: 2px solid #ffd47a;
+        outline-offset: 2px;
+      }
+
+      .town-status {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        z-index: 2;
+        width: min(18rem, calc(100% - 3rem));
+        transform: translate(-50%, -50%);
+        text-align: center;
+        color: #ffe2a0;
+      }
+
+      .town-status p {
+        margin: 0 0 0.9rem;
+      }
+
+      .town-status progress {
+        width: 100%;
+        height: 6px;
+        accent-color: #ffb03a;
+      }
+
+      .town-status button {
+        min-height: 48px;
+        padding: 0 1.6rem;
+        border: none;
+        border-radius: 999px;
+        font: inherit;
+        color: #fff;
+        background: var(--kh-pill);
+        box-shadow: var(--kh-pill-shadow);
+      }
+
+      /* Beside the keyhole, cut from the same plate. */
+      .town-music {
+        position: absolute;
+        top: 0.85rem;
+        right: 4.9rem;
+        z-index: 2;
+        display: none;
+        place-items: center;
+        width: 3rem;
+        height: 3rem;
+        padding: 0;
+        border: 2px solid #c89a52;
+        border-radius: 12px;
+        color: #ffd47a;
+        background: linear-gradient(180deg, #332647ee, #1a1428ee);
+        box-shadow: inset 0 0 0 2px #8a6a38;
+      }
+
+      .stage.game-mode .town-music {
+        display: grid;
+      }
+
+      /* Names the song while one plays, on the shop's blue plate. */
+      .town-playing {
+        position: absolute;
+        top: 0.85rem;
+        left: 50%;
+        z-index: 2;
+        max-width: min(26rem, calc(100% - 18rem));
+        margin: 0;
+        padding: 0.5rem 1.2rem;
+        overflow: hidden;
+        transform: translateX(-50%);
+        font-size: 1rem;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        color: #eef4ff;
+      }
+
+      .town-playing[hidden],
+      .stage:not(.game-mode) .town-playing {
+        display: none;
+      }
+
+      /* No room in the middle: it fills the space left of the buttons. */
+      @media (max-width: 760px) {
+        .town-playing {
+          left: 1rem;
+          max-width: calc(100% - 10rem);
+          transform: none;
+        }
+      }
+
+      .town-music:focus-visible {
+        outline: 2px solid #ffd47a;
+        outline-offset: 4px;
+      }
+
+      .town-music svg {
+        width: 1.4rem;
+        height: 1.4rem;
+      }
+
+      .town-music[aria-pressed="false"] {
+        color: #a8905f;
+      }
+
+      .town-music[aria-pressed="true"] .town-music-off {
+        display: none;
+      }
+
+      .stage.town-ready .town-status,
+      .town-status [hidden] {
+        display: none;
+      }
+
       @media (prefers-reduced-motion: reduce) {
         .stage canvas {
           transition: none;
@@ -134,7 +309,55 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
           <p class="aka">aka Lucas</p>
         </div>
 
+        <div class="town-status">
+          <p id="town-message" role="status"></p>
+          <progress id="town-progress" aria-label="Loading Traverse Town"></progress>
+          <button id="town-retry" type="button" hidden>
+            Try again
+          </button>
+        </div>
+
         <Keyhole id="town-toggle" label="Enter Traverse Town" />
+
+        {streetSong !== undefined && (
+          <button
+            class="town-music"
+            id="town-music"
+            type="button"
+            aria-label="Music"
+            aria-pressed="false"
+            data-audio={streetSong.audio}
+            data-song={streetSong.title}
+            data-artists={streetSong.artists}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="M9 18V5l11-2v13" />
+              <circle cx="6.5" cy="18" r="2.5" fill="currentColor" />
+              <circle cx="17.5" cy="16" r="2.5" fill="currentColor" />
+              <path class="town-music-off" d="M3 3l18 18" />
+            </svg>
+          </button>
+        )}
+
+        <p class="town-playing kh-panel" id="town-playing" hidden></p>
+
+        <nav class="town-bar" aria-label="Traverse Town">
+          <button type="button" data-stall="shop">
+            Music
+          </button>
+          <button type="button" data-stall="equipment">
+            Tech
+          </button>
+          <button type="button" data-stall="letters">
+            Blog
+          </button>
+        </nav>
       </div>
     </main>
     <RecordShop />
@@ -142,62 +365,182 @@ import { SITE_TITLE, SITE_DESCRIPTION } from "../consts";
     <Letterbox />
     <Footer />
     <script>
-      import { GAME_MODE_CLASS, GAME_MODE_EVENT } from "../components/game-ui";
+      import {
+        GAME_MODE_CLASS,
+        GAME_MODE_EVENT,
+        historyInTown,
+        inGameMode,
+        openOverlay,
+        overlayOpen,
+        OVERLAY_EVENT,
+        PLAYING_EVENT,
+        pushTownEntry,
+        type OverlayName,
+        type TownSong,
+      } from "../components/game-ui";
+      import { mountTownMusic } from "../components/town-music";
+      import type { Town } from "../components/town-scene";
 
       const canvas = document.getElementById("town");
       const toggle = document.getElementById("town-toggle");
       const label = document.querySelector(".keyhole-label");
       const stage = document.querySelector(".stage");
+      const message = document.getElementById("town-message");
+      const progress = document.getElementById("town-progress");
+      const retry = document.getElementById("town-retry");
+      const signs = [...document.querySelectorAll<HTMLButtonElement>(".town-bar button")];
+
+      const isStall = (name: string | undefined): name is OverlayName =>
+        name !== undefined && name in OVERLAY_EVENT;
 
       if (
         canvas instanceof HTMLCanvasElement &&
         toggle instanceof HTMLButtonElement &&
         label instanceof HTMLElement &&
-        stage !== null
+        stage !== null &&
+        message !== null &&
+        progress instanceof HTMLProgressElement &&
+        retry instanceof HTMLButtonElement
       ) {
-        let town: { start: () => void; stop: () => void } | null = null;
-        let loading = false;
+        let town: Town | null = null;
+        let importing = false;
+        const musicButton = document.getElementById("town-music");
+        const music = musicButton instanceof HTMLButtonElement ? mountTownMusic(musicButton) : null;
 
-        // three.js and the 3 MB town download wait until the visitor turns the key.
-        const loadTown = (): void => {
-          if (town !== null || loading) return;
-          loading = true;
-          void (async () => {
-            try {
-              const { mountTown } = await import("../components/town-scene");
-              town = mountTown(canvas);
-              if (stage.classList.contains(GAME_MODE_CLASS)) town?.start();
-            } catch (error) {
-              // A failed chunk keeps the keyhole usable, so the next click retries.
-              console.error("Traverse Town failed to load", error);
-            } finally {
-              loading = false;
-            }
-          })();
+        const showLoading = (): void => {
+          stage.classList.remove("town-failed");
+          message.textContent = "Opening the way to Traverse Town…";
+          progress.removeAttribute("value");
+          progress.hidden = false;
+          retry.hidden = true;
         };
 
-        const setTown = (entering: boolean): void => {
+        const showFailure = (error: unknown): void => {
+          console.error("Traverse Town failed to load", error);
+          stage.classList.add("town-failed");
+          message.textContent = "The way to Traverse Town is shut. The shops are still open below.";
+          progress.hidden = true;
+          retry.hidden = false;
+        };
+
+        const plate = document.getElementById("town-playing");
+        document.addEventListener(PLAYING_EVENT, (event) => {
+          if (plate === null) return;
+          const song = (event as CustomEvent<TownSong | null>).detail;
+          plate.hidden = song === null;
+          if (song !== null) plate.textContent = `♪ ${song.title} · ${song.artists}`;
+        });
+
+        const showFocus = (name: OverlayName | null): void => {
+          music?.face(name);
+          stage.classList.toggle("town-narrow", name !== null);
+          for (const sign of signs) {
+            if (sign.dataset.stall === name) sign.setAttribute("aria-current", "true");
+            else sign.removeAttribute("aria-current");
+          }
+        };
+
+        // three.js and the town download wait until the visitor turns the key.
+        const loadTown = async (): Promise<void> => {
+          if (importing || stage.classList.contains("town-ready")) return;
+          importing = true;
+          showLoading();
+          try {
+            const { mountTown } = await import("../components/town-scene");
+            town ??= mountTown(canvas, {
+              onProgress: (ratio) => {
+                if (ratio === null) progress.removeAttribute("value");
+                else progress.value = ratio;
+              },
+              onReady: () => {
+                stage.classList.add("town-ready");
+                message.textContent = "";
+              },
+              onFail: showFailure,
+              onFocus: showFocus,
+            });
+            town?.load();
+            if (inGameMode()) town?.start();
+          } catch (error) {
+            showFailure(error);
+          } finally {
+            importing = false;
+          }
+        };
+
+        // The history entry says whether the visitor is in town, so the back
+        // button, a reload and coming back from a letter all land right.
+        let leaving = false;
+        const sync = (): void => {
+          leaving = false;
+          const entering = historyInTown();
+          if (entering === inGameMode()) return;
           stage.classList.toggle(GAME_MODE_CLASS, entering);
           document.documentElement.classList.toggle(GAME_MODE_CLASS, entering);
-          toggle.setAttribute("aria-pressed", String(entering));
-          toggle.setAttribute(
-            "aria-label",
-            entering ? "Leave Traverse Town" : "Enter Traverse Town",
-          );
-          label.textContent = entering ? "Leave Traverse Town" : "Enter Traverse Town";
+          const action = entering ? "Leave Traverse Town" : "Enter Traverse Town";
+          toggle.setAttribute("aria-label", action);
+          label.textContent = action;
           // cursor.ts watches this to swap the site cursor for the glove.
           document.dispatchEvent(new CustomEvent(GAME_MODE_EVENT));
+          music?.sync();
+          if (entering) {
+            void loadTown();
+            town?.start();
+          } else {
+            town?.stop();
+          }
+        };
+
+        const leave = (): void => {
+          if (leaving) return;
+          leaving = true;
+          history.back();
         };
 
         toggle.addEventListener("click", () => {
-          const entering = !stage.classList.contains(GAME_MODE_CLASS);
-          setTown(entering);
-          if (!entering) {
-            town?.stop();
+          if (inGameMode()) {
+            leave();
             return;
           }
-          loadTown();
-          town?.start();
+          pushTownEntry();
+          sync();
+        });
+        retry.addEventListener("click", () => {
+          void loadTown();
+        });
+        window.addEventListener("popstate", sync);
+        sync();
+
+        for (const sign of signs) {
+          const name = sign.dataset.stall;
+          if (!isStall(name)) continue;
+          sign.addEventListener("focus", () => town?.select(name));
+          sign.addEventListener("blur", () => town?.select(null));
+          sign.addEventListener("click", () => {
+            town?.select(name);
+            openOverlay(name);
+          });
+        }
+
+        // The arrows walk the signs by moving focus along the bar, so Enter is
+        // the button's own. An open stall owns the keyboard.
+        document.addEventListener("keydown", (event) => {
+          if (!inGameMode() || overlayOpen()) return;
+          if (event.key === "Escape") {
+            leave();
+            return;
+          }
+          const delta =
+            event.key === "ArrowRight" || event.key === "ArrowDown"
+              ? 1
+              : event.key === "ArrowLeft" || event.key === "ArrowUp"
+                ? -1
+                : 0;
+          if (delta === 0) return;
+          event.preventDefault();
+          const current = signs.findIndex((sign) => sign === document.activeElement);
+          const next = current === -1 ? (delta > 0 ? 0 : signs.length - 1) : current + delta;
+          signs[(next + signs.length) % signs.length]?.focus();
         });
       }
     </script>
